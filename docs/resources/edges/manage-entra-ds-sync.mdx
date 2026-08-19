@@ -25,7 +25,7 @@ BloodHound requires the AD containment path. Domain Users is selected by the cor
 
 ### Procedure
 
-1. Read the Microsoft Entra Domain Services (Entra DS) managed domain's current `filteredSync` and `syncScope` values. If `filteredSync=Enabled`, add an Entra security group of which the attacker-controlled user is a direct member to the filter, as described for [ManageEntraDSSyncFilter](/resources/edges/manage-entra-ds-sync-filter). If `filteredSync=Disabled` but `syncScope=CloudOnly`, change `syncScope` to `All` with the ARM `PUT` workflow described for [AZManageEntraDS](/resources/edges/az-manage-entra-ds).
+1. Read the Microsoft Entra Domain Services (Entra DS) managed domain's current synchronization settings. If the controlled user originated on-premises and `syncScope=CloudOnly`, first change `syncScope` to `All` using the ARM `PUT` workflow described by the [AZManageEntraDS](/resources/edges/az-manage-entra-ds) edge. If `filteredSync=Enabled`, then add an Entra security group containing the controlled user as a direct member to the filter, as described by the [ManageEntraDSSyncFilter](/resources/edges/manage-entra-ds-sync-filter) edge.
 2. Wait for the controlled user to synchronize to Entra DS. Poll for its Entra object ID in `msDS-aadObjectId`, or use repeated non-destructive authentication attempts when LDAP inspection is unavailable.
 
 Synchronization changes can trigger a full resynchronization and disrupt operations; change only the boundary needed to make the controlled user eligible.
