@@ -30,6 +30,20 @@ Edge direction runs from the source node to the destination node. Traversable ed
 
 Creation capabilities can end at an account because the resource does not exist yet. S3 object-operation edges can end at a bucket to describe its modeled object namespace, or at a collected object; a bucket endpoint does not assert access to every key.
 
+## Edge guidance and evidence
+
+All 37 traversable AWS edge kinds define **Description** and **Exploitation** as Markdown sections in the extension schema. These sections provide guidance for the edge kind, including formatted command examples, even when the selected edge has no `description` or `exploitation` properties. New collector output omits both properties from all AWS edges. AWS node descriptions are unaffected.
+
+Properties such as `composite_components`, `methods`, `services`, and condition evidence remain on individual edges when applicable. They describe the permissions and service paths used to derive the selected relationship. **Composite View** uses this evidence and the selected relationship to build its graph queries. Moving the guidance into the schema preserves those queries and their evidence.
+
+For example, [AWS_CanCreateAndPassAdminRole](/opengraph/extensions/aws/edges/aws_cancreateandpassadminrole) has shared guidance for creating and passing an administrator role, while its `services`, `methods`, and `composite_components` describe the paths available to the selected principal.
+
+### Existing data and upgrade order
+
+Install the updated extension schema before using the updated collector. Older schema panels read guidance from edge properties and cannot display it from new output that omits those properties. See [extension management](/opengraph/extensions/manage) for schema installation.
+
+Previously ingested `description` and `exploitation` properties are not automatically deleted by this change and may remain in **Object Information**. The updated Markdown sections always use the schema guidance, including when historical properties contain different text.
+
 ## Nodes
 
 | Icon | Node Kind | Display Name |
