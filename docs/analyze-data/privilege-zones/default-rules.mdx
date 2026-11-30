@@ -6,9 +6,11 @@ mode: wide
 
 <img noZoom src="/assets/enterprise-AND-community-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise and CE"/>
 
-BloodHound provides a set of rules by default that place known critical objects into the default Tier Zero zone according to SpecterOps best practices.
+BloodHound provides a set of rules by default for the default Tier Zero zone and, in BloodHound Enterprise, the built-in NHI label.
 
-BloodHound Enterprise also includes default rules for the built-in **NHI** label. See [NHI label](/analyze-data/privilege-zones/labels#nhi-label).
+## Tier Zero zone
+
+These rules place known critical objects into the default Tier Zero zone according to SpecterOps best practices.
 
 <Note>You can disable some of these rules, but not all of them.</Note>
 
@@ -56,3 +58,23 @@ BloodHound Enterprise also includes default rules for the built-in **NHI** label
 | Security Administrator                  | TRUE         | Entra ID role | The Security Administrator role has access to Live Response API (if not disabled) with permission to execute scripts locally on Entra-managed devices. The role has therefore a potential attack path to Tier Zero through Entra-managed devices used by Tier Zero principals. Furthermore, the Security Administrator role can manage Conditional Access, which can be abused to lower the security of Tier Zero or prevent the operability of Tier Zero. The role is therefore considered Tier Zero.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Server Operators                        | TRUE         | DC group      | The Server Operators group has local privileges on the domain controllers and perform administrative operations as creating backups of all files. The group can log on locally on domain controllers by default.<br /><br />It is feasible to remove the logon privilege from the group on the domain controllers, such that the group has no known abusable path to Tier Zero. However, the local privileges are considered security dependencies for the domain controllers, and the groups are therefore considered Tier Zero.                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Sites                                   | TRUE         | AD object     | Control over an Active Directory site may allow a user to compromise all assets associated with that site through the application of Group Policy Objects. Because every AD site contains at least one Domain Controller as a Site Server, compromising a site could lead to the compromise of at least one domain in the forest. Therefore, Active Directory Site objects are classified as Tier Zero.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+## NHI label
+
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+These rules tag non-human identities with the built-in [NHI label](/analyze-data/privilege-zones/labels#nhi). You can disable any of these rules. The label's **Details View** lists them in the **Default Rules** section.
+
+| Rule | Environment | Tags |
+| ---- | ----------- | ---- |
+| Kerberos-enabled Service Accounts | Active Directory | Users with a service principal name (SPN) that are not standalone or group managed service accounts |
+| Standalone Managed Service Accounts | Active Directory | Standalone managed service accounts (MSAs) |
+| Group Managed Service Accounts | Active Directory | Group managed service accounts (gMSAs) |
+| Computers | Active Directory | All computers |
+| Service Principals — Applications | Azure | Service principals of type `Application` or `Legacy` |
+| Service Principals — Managed Cloud Identities | Azure | Service principals of type `ManagedIdentity` |
+| Service Principals — Agent Identity | Azure | Service principals of type `ServiceIdentity` |
+| Service Principals — Socials Integration | Azure | Service principals of type `SocialIdp` |
+| Federated Identity Credentials | Azure | All federated identity credentials |
+| Entra devices | Azure | All Entra ID devices |
+| Virtual machines | Azure | All Azure virtual machines |
