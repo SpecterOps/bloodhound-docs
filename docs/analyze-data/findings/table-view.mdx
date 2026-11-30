@@ -4,7 +4,6 @@ description: Review, filter, and sort Attack Path findings at scale in BloodHoun
 ---
 
 import EarlyAccessAccessNote from '/snippets/feature-flag-user-managed.mdx';
-import FeatureFlagNote from '/snippets/feature-flag-so-managed.mdx';
 
 <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
 
@@ -84,9 +83,13 @@ A regression is a finding that BloodHound Enterprise detects again after a match
 
 ## Take action on a finding
 
-Select one or more findings to investigate or update their status. When the Remediation drawer is enabled, the table provides checkboxes for selection; clicking a row opens finding details.
+Select findings to investigate a single finding or change the status of one or more findings.
 
-<FeatureFlagNote />
+<Note>
+  Selecting findings and using the action bar requires the SpecterOps-managed **Remediation Drawer** feature flag. Changing finding status also requires the SpecterOps-managed **Attack Paths Unified Findings Switchover** feature flag. Contact your account team for help enabling these flags.
+</Note>
+
+To change finding status, you also need the `Administrator` or `Power User` role.
 
 <Steps>
   <Step title="Select findings">
@@ -102,17 +105,21 @@ Select one or more findings to investigate or update their status. When the Reme
   </Step>
 
   <Step title="Choose an action">
-    When one finding is selected, the action bar provides **Remediation Plan**, **Explore**, and **Copy** actions. **Remediation Plan** opens the **Remediation** page filtered to the selected finding, environment, and privilege zone. **Explore** opens relationship-based findings in **Pathfinding** and list-based findings in **Search**. **Copy** provides **Copy Source** and **Copy Target** options.
+    When one finding is selected, use the following actions:
 
-    When multiple findings are selected, the action bar shows the number selected and provides bulk status actions. The single-finding actions are not available for a multi-finding selection.
+    - **Remediation Plan** opens the **Remediation** page in a new tab, filtered by finding type, environment, and privilege zone.
+    - **Explore** opens the finding in a new tab. Relationship-based findings open in **Pathfinding** and list-based findings open in **Search**.
+    - **Copy** copies a principal name to the clipboard. For relationship-based findings, choose **Copy Source** or **Copy Target**. For list-based findings, the option includes the principal's kind, such as **Copy User**.
 
-    <FeatureFlagNote />
+    When multiple findings are selected, the action bar shows the number selected and offers bulk status changes if the status flag is enabled.
+  </Step>
 
-    The status control shows the shared current status when all selected findings have the same status. It shows **Mark as** when their statuses differ. Open the control to choose **Open**, **In Progress**, or **Accepted**; it omits the current status when all selected findings share it. Changing an **Accepted** finding to **Open** or **In Progress** removes its risk acceptance.
+  <Step title="Change finding status (optional)">
+    The status control shows the shared current status when all selected findings have the same status. It shows **Mark as** when their statuses differ. Open the control to choose **Open**, **In Progress**, or **Accepted**. The menu omits the current status when all selected findings share it. Changing an **Accepted** finding to **Open** or **In Progress** removes its risk acceptance.
 
     To accept one or more findings, choose **Accepted** and set an acceptance duration. The dialog defaults to 90 days and accepts a whole number of at least 1. For details, see [Risk Acceptance](/analyze-data/findings/risk-acceptance).
 
-    For bulk updates, BloodHound updates each finding separately. If some updates fail, a notification reports the success and failure counts; successfully updated findings are removed from the selection, and findings that could not be updated remain selected.
+    For bulk updates, BloodHound updates each finding separately. If some updates fail, a notification reports how many succeeded and how many failed. Successfully updated findings are removed from the selection, and findings that could not be updated remain selected.
 
     The table refreshes after a status update. The default **Status** filter includes **In Progress**. If you customize the filter, include **In Progress** to keep findings visible after you mark them as being worked on.
   </Step>
@@ -120,15 +127,19 @@ Select one or more findings to investigate or update their status. When the Reme
 
 ## Open a finding in the remediation drawer
 
-Clicking a finding row opens the Remediation drawer when it is enabled for your environment. The drawer shows finding details; close it to return to the selected findings and the action bar described above.
+<Note>
+  Opening a finding in the drawer requires the SpecterOps-managed **Remediation Drawer** feature flag. Contact your account team for help enabling it.
+</Note>
 
-The drawer displays the finding's title, description, exposure and impact counts, and **First Seen** and **Last Seen** dates. For list-based findings, exposure is not applicable.
+Click a finding row to open the Remediation drawer. You can open the drawer for a **Remediated** finding while keeping your existing selection. Close the drawer to return to the table. If you have findings selected, the action bar reappears.
+
+The drawer displays the finding's severity, title, description, **Exposure** and **Impact** counts, and **First Seen** and **Last Seen** dates. For list-based findings, **Exposure** displays **N/A** when details load successfully.
 
 <Frame>
   <img src="/images/attack-paths/remediation-drawer-example.png" alt="An example of the remediation drawer after clicking a finding" />
 </Frame>
 
-In **Object Information**, review the principal details associated with the finding. Relationship-based findings provide separate **Source Principal** and **Target Principal** tabs. List-based findings show one principal. The object details include its kind, zone, labels, and available properties.
+In **Object Information**, review the principal's kind, zone, labels, and available properties. For relationship-based findings, the drawer opens on the **Target Principal** tab. Select **Source Principal** to review the other principal. List-based findings show one principal under **Source Principal**.
 
 BloodHound uses the current object information when it is available. If it cannot retrieve the current information, the drawer shows the object details recorded during analysis. If neither is available, object information is unavailable.
 
