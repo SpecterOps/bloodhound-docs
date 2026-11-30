@@ -7,7 +7,7 @@ import CollectionStrategy from '/snippets/hounds/aws-collection-strategy.mdx';
 
 <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
 
-This page covers configuring the OpenHound AWS collector for an AWS account or organization. Use this page to choose a collection strategy and configure credentials in `secrets.toml`, tuning in `config.toml`, or either through environment variables. The [configuration reference](#configuration-reference) lists all AWS collector options and links to the shared OpenHound settings.
+This page covers configuring the OpenHound AWS collector for an AWS account or organization. Use this page to choose a collection strategy and configure credentials in `secrets.toml`, tuning in `config.toml`, or either through environment variables. The [configuration reference](#configuration-reference) lists all AWS collector options and links to the shared OpenHound settings. If a run fails, use [Troubleshoot a failed run](#troubleshoot-a-failed-run) to identify the failed operation and setting.
 
 ## Prerequisites
 
@@ -65,6 +65,7 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
     | Setting | Required | Default | Description |
     | --- | --- | --- | --- |
     | `management_account_id` | Yes | None | Account ID of the AWS Organizations management account to survey. |
+    | `member_role_source` | Yes | None | Set `"management"` for the role chain shown here, where the management identity assumes member-account roles. |
     | `collector_assumed_role_name` | Yes | None | Name of the IAM role to assume in each active member account. |
     | `management_role_name` | No | Value of `collector_assumed_role_name` | Name of the IAM role that the source identity assumes in the management account. The collector uses it for the survey, AWS Organizations data, and management-account resources. |
     | `collector_assumed_role_session_name` | No | `openhound-aws-collection` | STS role session name written on every surveyed profile. |
@@ -103,6 +104,7 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
     ```toml title="~/.dlt/secrets.toml"
     [sources.source.aws.credentials]
     management_account_id = "111111111111"
+    member_role_source = "management"
     management_role_name = "ManagementCollectorRole"
     collector_assumed_role_name = "OpenHoundCollectorRole"
     ```
@@ -113,6 +115,7 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
 
     ```bash
     SOURCES__SOURCE__AWS__CREDENTIALS__MANAGEMENT_ACCOUNT_ID="111111111111"
+    SOURCES__SOURCE__AWS__CREDENTIALS__MEMBER_ROLE_SOURCE="management"
     SOURCES__SOURCE__AWS__CREDENTIALS__MANAGEMENT_ROLE_NAME="ManagementCollectorRole"
     SOURCES__SOURCE__AWS__CREDENTIALS__COLLECTOR_ASSUMED_ROLE_NAME="OpenHoundCollectorRole"
     ```
@@ -125,6 +128,7 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
     ```toml title="~/.dlt/secrets.toml"
     [sources.source.aws.credentials]
     management_account_id = "111111111111"
+    member_role_source = "management"
     management_role_name = "ManagementCollectorRole"
     collector_assumed_role_name = "OpenHoundCollectorRole"
     collector_profile_name = "management"
@@ -134,6 +138,7 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
 
     ```bash
     SOURCES__SOURCE__AWS__CREDENTIALS__MANAGEMENT_ACCOUNT_ID="111111111111"
+    SOURCES__SOURCE__AWS__CREDENTIALS__MEMBER_ROLE_SOURCE="management"
     SOURCES__SOURCE__AWS__CREDENTIALS__MANAGEMENT_ROLE_NAME="ManagementCollectorRole"
     SOURCES__SOURCE__AWS__CREDENTIALS__COLLECTOR_ASSUMED_ROLE_NAME="OpenHoundCollectorRole"
     SOURCES__SOURCE__AWS__CREDENTIALS__COLLECTOR_PROFILE_NAME="management"
@@ -245,7 +250,7 @@ Use `survey_only` to inspect the AWS config file that the organization survey wr
     The surveyed file refers to the runtime identity, such as `credential_source = EcsContainer`, so it is valid only where the survey ran. To use it elsewhere, replace that entry with a source that works in the new location.
   </Step>
   <Step title="Collect from the edited file">
-    Set `aws_config_file` to the edited copy and remove `survey_only`. The collector now uses the file as written and no longer surveys the organization, so accounts added to the organization later are not collected until you add them to the file.
+    Set `aws_config_file` to the edited copy and remove all survey settings, including `management_account_id`, `member_role_source`, and `survey_only`, from both TOML and environment overrides. The collector now uses the file as written and no longer surveys the organization, so accounts added to the organization later are not collected until you add them to the file.
   </Step>
 </Steps>
 
@@ -258,7 +263,7 @@ Use `[sources.source.aws.bucket_policy]` in `config.toml` for the first three ro
 | Key | Type / default | Explanation and when to change |
 | --- | --- | --- |
 | `include` | Boolean; `false` | Enable bucket metadata collection, including policies, ACLs, tags, and public access settings. Does not disable account-level S3 public access block collection. Rules below filter object inventory, not bucket metadata. |
-| `max_objects` | Integer; `10` | Maximum object entries examined per included bucket, before object-key filtering. Set `0` (or a negative value) to skip object inventory while retaining enabled bucket metadata. Increase to examine more entries; matching objects can be fewer than this limit. Object contents are not downloaded. |
+| `max_objects` | Integer; `10` | Maximum object entries examined per included bucket, before object-key filtering. Set `0` to skip object inventory while retaining enabled bucket metadata. Increase to examine more entries; matching objects can be fewer than this limit. Object contents are not downloaded. |
 | `rule` | Array of rule tables; `None` | Optional bucket-name and object-key filters for object inventory. With no rules, or no matching include rules, no objects are stored. Add both bucket and object include patterns to collect objects. |
 | `rule.include` | Boolean; `true` | Include matching names/keys. Set `false` to exclude; an exclusion wins over all matching inclusions in the same filter. |
 | `rule.match_bucket` | Regex string; `None` | Python `re.search` pattern for bucket names. Only matching included buckets proceed to object listing. Use anchors (`^`, `$`) for a whole-name match. |
@@ -312,14 +317,16 @@ For any table row, derive the environment variable by uppercasing the full secti
 
 ### AWS credential options
 
-All keys below belong to `[sources.source.aws.credentials]`. Survey-only settings do not alter profiles in a supplied `aws_config_file`.
+All keys below belong to `[sources.source.aws.credentials]`. Choose either file mode or organization survey settings; combining `aws_config_file` with survey settings is a configuration error. Survey settings are `management_account_id`, `management_role_name`, `collector_assumed_role_name`, `collector_assumed_role_session_name`, `collector_profile_name`, `source_config_file`, `member_role_source`, `survey_only`, and `runtime_auth_mode`.
 
 | Key | Type / default | Required and behavior |
 | --- | --- | --- |
-| `aws_config_file` | String path; `None` | Required for file mode. Uses this AWS shared-config file as written, bypassing the organization survey and `survey_only`. Supports `~` expansion. Omit to survey on each collection. Mark profiles with the [AWS config file keys](#aws-config-file-keys). |
+| `aws_config_file` | String path; `None` | Required for file mode. Uses this AWS shared-config file as written, bypassing the organization survey. Remove all survey settings, including `survey_only`, when selecting this mode. Supports `~` expansion. Omit to survey on each collection. Mark profiles with the [AWS config file keys](#aws-config-file-keys). |
 | `credentials_file` | String path; `None` | Optional override of the AWS shared-credentials file for both survey and collection. Supports `~` expansion. Omit to use SDK resolution (`AWS_SHARED_CREDENTIALS_FILE`, otherwise `~/.aws/credentials`). Use when a source profile refers to credentials in a nonstandard mounted file. This is not DLT's `secrets.toml`. |
 | `endpoint_url` | String URL; `None` | Optional AWS API endpoint override passed to survey STS/Organizations clients and collection service clients, including collection STS. Omit for normal AWS endpoints; set only when your deployment needs a compatible custom endpoint. This is separate from the BloodHound tenant URL. |
 | `management_account_id` | String account ID; `None` | Required when `aws_config_file` is unset. Selects the organization management account to survey. Use a quoted account ID, not a TOML integer. |
+| `member_role_source` | String: `"source"` or `"management"`; `None` | Required for an organization survey. Selects which identity assumes member-account roles. The organization examples on this page use `"management"`; use `"source"` only when member roles trust the starting source identity instead. |
+| `source_config_file` | String path; `None` | Optional AWS shared-config input for the survey source identity. Use for a source profile in a nonstandard mounted file. This differs from `aws_config_file`, which selects a finished collection config and bypasses the survey. |
 | `management_role_name` | String; `None`, effectively `collector_assumed_role_name` | Survey role in the management account. Set when it differs from the member role. If the source already resolves to this role in this account, the collector skips the management AssumeRole hop. The role supplies Organizations data and management-account resources. |
 | `collector_profile_name` | String profile name; `None` | Optional survey source profile from the SDK's AWS configuration. Omit to use runtime credentials. Set for SSO, credential processes, shared-file credentials, or an existing role chain. This selects the survey source, not which accounts to collect from a supplied file. |
 | `collector_assumed_role_name` | String role name; `None` | Required when `aws_config_file` is unset. Role the management identity assumes in each active member account. Set to the member role you deployed; it must trust the management identity. |
@@ -338,7 +345,7 @@ All keys below are optional and belong to `[sources.source.aws]` in `config.toml
 | `max_pool_connections` | Positive integer; `50` | Maximum connections kept in each SDK HTTP connection pool. Increase for highly concurrent collection when the SDK reports pool exhaustion; this does not itself increase worker concurrency. |
 | `connect_timeout` | Positive integer seconds; `5` | Time allowed to establish an AWS connection. Increase for slow network connections or proxies. |
 | `read_timeout` | Positive integer seconds; `15` | Time allowed for an AWS response read. Increase when slow responses time out; longer values also delay failure detection. |
-| `max_attempts` | Nonnegative integer; `3` | SDK standard-mode retries after the initial request (up to four total attempts with the default). Set `0` to disable retries or increase for transient AWS failures. This is a retry count, separate from the framework HTTP attempt limit. |
+| `max_attempts` | Nonnegative integer; `10` | SDK adaptive-mode retries after the initial request (up to eleven total attempts with the default). Set `0` to disable retries or increase for transient AWS failures. This is a retry count, separate from the framework HTTP attempt limit. |
 
 ```toml title="~/.dlt/config.toml"
 [sources.source.aws]
@@ -420,6 +427,7 @@ url = "https://your-tenant.bhe.io"
 
 [sources.source.aws.credentials]
 management_account_id = "<AWS_MANAGEMENT_ACCOUNT_ID>"
+member_role_source = "management"
 management_role_name = "ManagementCollectorRole"
 collector_assumed_role_name = "OpenHoundCollectorRole"
 collector_assumed_role_session_name = "OpenHoundCollectorSession"
@@ -443,6 +451,7 @@ url = "https://your-tenant.bhe.io"
 
 [sources.source.aws.credentials]
 management_account_id = "<AWS_MANAGEMENT_ACCOUNT_ID>"
+member_role_source = "management"
 management_role_name = "ManagementCollectorRole"
 collector_assumed_role_name = "OpenHoundCollectorRole"
 collector_assumed_role_session_name = "OpenHoundCollectorSession"
@@ -463,20 +472,73 @@ max_objects = 0
 | `profile_names` | `aws_config_file` with one `bloodhound_collect = true` profile per account |
 | `org_role_name` | `collector_assumed_role_name` |
 | `org_role_session_name` | `collector_assumed_role_session_name` |
-| `source_account` | None; the source identity is `collector_profile_name` or the runtime identity |
+| `source_account` | `member_role_source = "source"`, with `collector_profile_name` or the runtime identity as the starting identity |
 | `include_management_account` | None; the management account is always collected |
 | `region_name` | None; every enabled region is collected |
 | `auto_generate_config` | None; the survey runs when `aws_config_file` is unset |
 | `generated_config_dir`, `config_file` | `aws_config_file` |
 | `stop_after_config_generation` | `survey_only` |
 
-The collector now assumes member-account roles through the management role instead of directly from the source identity. Update member-account role trust policies to trust the management role before you upgrade.
+Set `member_role_source` explicitly when upgrading an organization survey. The examples above use `"management"`, which requires member-account roles to trust the management role. Use `"source"` to assume member-account roles directly from the starting source identity.
 
-## Troubleshoot the organization survey
+## Troubleshoot a failed run
+
+AWS collection, preprocessing, and conversion report fatal operational errors as `AWS collect failed`, `AWS preprocess failed`, or `AWS convert failed`, followed by the cause and a recovery hint. These commands exit with status `1` for a fatal failure, including failures while reading deferred resources or writing output. The scheduler also reports failures during configuration and service startup with `AWS scheduler failed`.
+
+Read the error before retrying. A command that fails after writing some output has not completed successfully. Supported partial reads are described in [Interpret partial collection](#interpret-partial-collection).
+
+### Correct missing or invalid settings
+
+Required settings use typed DLT configuration resolution. A missing-setting message identifies the TOML key or environment variable; a type error names the setting without printing the invalid value. Check the mounted DLT files and environment overrides described in the [configuration reference](#configuration-reference).
+
+| Message or setting | Resolution |
+| --- | --- |
+| `Set aws_config_file ... or management_account_id ...` | Choose file mode or an organization survey. File mode needs a readable AWS config with at least one profile marked `bloodhound_collect = true`. Survey mode also requires `member_role_source` and `collector_assumed_role_name`. |
+| `member_role_source is required; use source or management` | Set `member_role_source = "management"` when the management identity assumes member roles, as in this page's examples. Set `"source"` when the starting source identity assumes member roles directly. Match role trust to that choice. |
+| `aws_config_file conflicts with survey settings` | Remove the survey settings when using a finished AWS config. Use `source_config_file` to supply the survey's source profiles instead. |
+| `must not be blank`, `must be a nonblank string`, or `Invalid configuration` | Remove unused optional settings instead of setting them to empty strings. Supply the declared type for values you keep. Use a quoted 12-digit management account ID and a valid IAM role name or path. |
+| Invalid connection or object limit | Set positive integers for `max_pool_connections`, `connect_timeout`, and `read_timeout`. Set nonnegative integers for `max_attempts` and `bucket_policy.max_objects`; `max_objects = 0` skips object inventory. |
+| Missing `destination.bloodhoundenterprise` setting | Enterprise ingestion requires nonblank `url`, `token_id`, and `token_key`. Scheduler startup additionally requires `collector_name`. These destination credentials are not required for local file conversion. |
+| Invalid `destination.bloodhoundenterprise.url` | Supply an HTTP(S) server URL with a hostname and a valid port if specified. Remove embedded credentials, query parameters, and fragments. |
+| Removed AWS credential settings | Follow [Upgrade from earlier beta versions](#upgrade-from-earlier-beta-versions), including environment overrides that still use removed keys. |
+
+For example, `destination.bloodhoundenterprise.token_id` maps to `DESTINATION__BLOODHOUNDENTERPRISE__TOKEN_ID`. Keep tokens in `secrets.toml` or the deployment's secret environment. AWS authentication can use SDK profiles or the runtime provider chain; explicit static AWS keys and a role ARN are not universally required.
+
+### Restore access or repair input and output
+
+| Failure | Resolution |
+| --- | --- |
+| AWS profile/provider or STS authentication | Refresh SSO or temporary credentials. Check the selected profile, its source chain, mounted credential/token files, role trust, and STS access. Expected authentication failures skip that profile; collection fails if none authenticate. Unexpected provider failures can stop the run. |
+| AWS request fails with an operation and error code | Check the named operation's permissions and role trust. For endpoint or connection failures, check region, network, proxy, and endpoint configuration. Resolve throttling or service availability before retrying. |
+| BloodHound HTTP `401` or `403` | For `401`, check the destination token ID/key pair. For `403`, check token permissions for ingestion and collector operations. |
+| BloodHound HTTP `429` or `5xx`, or a destination connection error | Check destination availability, rate limits, URL, network, proxy, and TLS configuration before retrying. |
+| File or directory error | Check paths inside the container, mount permissions, free disk space, and file locks. Survey output must be writable. |
+| Preprocessing, lookup database, or conversion failure | Check that input files are complete and readable and that output paths are writable. Failed database queries stop conversion; an empty graph is not a successful substitute. Use diagnostic logging if the cause remains unclear. |
+
+### Enable diagnostic logging
+
+Set these values in the collector process environment and rerun the failing operation:
+
+```bash
+export RUNTIME__LOG_LEVEL=DEBUG
+export RUNTIME__LOG_CLI_LEVEL=DEBUG
+```
+
+For Docker Compose or Kubernetes, apply them to the collector service or workload. `log_level` enables diagnostic records; `log_cli_level` also displays them in CLI console output. See [Runtime settings](/openhound/configuration#runtime-settings) for log locations and retention.
+
+AWS failure diagnostics include exception types and Python filename, function, and line locations. They omit arbitrary exception values, source lines, and local variables. AWS commands suppress `boto3`, `botocore`, `s3transfer`, and `urllib3` logs for the process lifetime, including between scheduled runs, to avoid SDK request, signing, and response details. DEBUG therefore does not enable raw SDK or HTTP transport traces.
+
+### Recognize shared-framework limits
+
+Malformed TOML or logging configuration can fail during shared OpenHound startup before the AWS collector loads and can still produce a traceback. Check TOML syntax and logging settings first when no AWS operation message appears.
+
+Scheduler polling and support uploads, standalone `create`, `searches`, and `rules` upload commands, and logs emitted inside destination code retain shared-framework behavior. The AWS error reporting and sanitized diagnostics described here do not cover those paths. Review logs before sharing them; other framework messages can contain sensitive data.
+
+### Troubleshoot the organization survey
 
 | Symptom | Resolution |
 | --- | --- |
-| `Cannot survey the AWS organization: failed to authenticate role ...` | The source identity cannot assume `management_role_name` in the management account, or the role cannot list the organization's accounts. Check the source credentials, the management role's trust policy, and its `organizations:ListAccounts` permission. |
+| `Cannot survey the AWS organization: ... failed for role ...` | Check the named operation. `STS GetCallerIdentity` points to the starting credentials; `STS AssumeRole` points to management-role access and trust; `Organizations ListAccounts` points to management-role Organizations permissions. |
 | `Set aws_config_file to collect from an AWS config, or management_account_id to survey the organization and build one` | Set one of the two settings. |
 | `collector_assumed_role_name is required to survey the organization` | Set `collector_assumed_role_name` when you set `management_account_id`. |
 | `Skipping AWS profile ...: failed to authenticate` | The collector could not authenticate that profile, for example because the member-account role is missing or does not trust the management role. Collection continues with the other accounts. When the message ends with `AWS Organizations data is not collected`, the skipped profile is the management profile. |
@@ -484,7 +546,7 @@ The collector now assumes member-account roles through the management role inste
 
 ## Interpret partial collection
 
-A collector identity with limited read access can produce an incomplete graph. When AWS lists a resource but denies a subsequent detail read, the collector retains the identifiers and attributes it already knows, records the failed read against that resource, and continues collecting its readable siblings. Recoverable transport errors and throttling that persists after SDK retries also produce partial reads. A failed read leaves the affected attribute unknown; it does not establish that the attribute or resource is absent.
+A collector identity with limited read access can produce an incomplete graph. When AWS lists a resource but denies a subsequent detail read, the collector retains the identifiers and attributes it already knows, records the failed read against that resource, and continues collecting its readable siblings. At supported detail-read boundaries, recoverable transport errors and throttling that persists after SDK retries also produce partial reads. A failed read leaves the affected attribute unknown; it does not establish that the attribute or resource is absent.
 
 Collection records expose the following diagnostics. For resources that produce graph nodes, the corresponding node properties use the names in the second column.
 
@@ -498,7 +560,7 @@ For example, a KMS key that denies `kms:DescribeKey` remains a key node with `co
 
 Some partial records cannot become graph nodes. EKS cluster and node-group list calls provide names without the native ARNs needed for conversion. When their description fails, the collector keeps a partial collection record but cannot emit the node. EKS access entries and Pod Identity associations are supporting records that do not emit their own nodes; their diagnostics remain on the collection records. Unknown role or policy details can also leave relationships missing from the graph.
 
-If an inventory call itself fails before returning resource identities, the collector cannot create partial records for unseen resources. Review collection logs as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
+If an inventory call itself fails before returning resource identities, the collector cannot create partial records for unseen resources. Such failures propagate as fatal collection errors rather than successful empty inventories. An interrupted collection summary lists no accounts as collected; a completed summary lists authenticated accounts, but does not certify that every optional detail read succeeded. Review collection logs as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
 
 ## Deployment examples
 
@@ -635,15 +697,15 @@ Before you install the chart, create the following resources in the same namespa
       --from-file=secrets.toml=./secrets.toml
     ```
 
-    For organization-wide collection, use the organization profile settings described in [AWS organization profile](#aws-organization-profile-recommended). For example:
+    For organization-wide collection, use the organization profile settings described in [organization collection strategy](#choose-an-account-collection-strategy). For example:
 
     ```toml title="secrets.toml"
     [sources.source.aws.credentials]
-    profile_name = "<AWS_MANAGEMENT_PROFILE_NAME>"
-    region_name = "eu-north-1"
-    org_role_name = "<AWS_ORGANIZATION_ROLE_NAME>"
-    org_role_session_name = "<AWS_ORGANIZATION_ROLE_SESSION_NAME>"
-    include_management_account = true
+    management_account_id = "<AWS_MANAGEMENT_ACCOUNT_ID>"
+    member_role_source = "management"
+    management_role_name = "ManagementCollectorRole"
+    collector_assumed_role_name = "OpenHoundCollectorRole"
+    collector_profile_name = "<AWS_SOURCE_PROFILE_NAME>"
 
     [destination.bloodhoundenterprise]
     token_key = "<BHE_TOKEN_KEY>"

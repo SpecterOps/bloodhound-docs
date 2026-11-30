@@ -25,6 +25,32 @@ Edge direction runs from the source node to the destination node. Traversable ed
 
 Creation capabilities can end at an account because the resource does not exist yet. S3 object-operation edges can end at a bucket to describe its modeled object namespace, or at a collected object; a bucket endpoint does not assert access to every key.
 
+## Managed-policy attachments
+
+The [AWS_Policy](/opengraph/extensions/aws/nodes/aws_policy#attached-principals) entity panel includes **Attached Principals**, with an Explore link for up to 500 direct attachments to users, groups, and roles. AWS-managed policies can show attachments across collected accounts visible to you. The view excludes inherited-only group members and permissions-boundary-only references; it does not establish effective permissions. Install the updated schema to use the panel with existing attachment data.
+
+## Edge guidance and evidence
+
+All 37 traversable AWS edge kinds define **Description** and **Exploitation** as Markdown sections in the extension schema. These sections provide guidance for the edge kind, including formatted command examples, even when the selected edge has no `description` or `exploitation` properties. New collector output omits both properties from all AWS edges. AWS node descriptions are unaffected.
+
+Properties such as `composite_components`, `methods`, `services`, and condition evidence remain on individual edges when applicable. They describe the permissions and service paths used to derive the selected relationship.
+
+For example, [AWS_CanCreateAndPassAdminRole](/opengraph/extensions/aws/edges/aws_cancreateandpassadminrole) has shared guidance for creating and passing an administrator role, while its `services`, `methods`, and `composite_components` describe the paths available to the selected principal.
+
+### Composite View
+
+A composite edge combines underlying relationships into a derived capability. Composition and traversability are independent: traversability determines whether an edge can participate in Attack Paths, while composition describes how the relationship is derived.
+
+The current AWS schema defines the **Composite View** accordion for 15 traversable composite edge kinds, including [AWS_CanCreateAndPassAdminRole](/opengraph/extensions/aws/edges/aws_cancreateandpassadminrole). Its links use the selected relationship and its evidence to explore the underlying relationships. Primitive edges, including traversable structural edges such as [AWS_Contains](/opengraph/extensions/aws/edges/aws_contains) and [AWS_RunsAs](/opengraph/extensions/aws/edges/aws_runsas), have no **Composite View** section. Existing non-traversable edge panels are unchanged.
+
+[AWS_CanGetSSMParameter](/opengraph/extensions/aws/edges/aws_cangetssmparameter) is an exception: it currently has no **Composite View** section for any instance, including reads derived from combined SSM and KMS permissions. The omission does not change parameter-read authorization or the evidence retained on the edge.
+
+### Existing data and upgrade order
+
+Install the updated extension schema before using the updated collector. Older schema panels read guidance from edge properties and cannot display it from new output that omits those properties. See [extension management](/opengraph/extensions/manage) for schema installation.
+
+Previously ingested `description` and `exploitation` properties are not automatically deleted by this change and may remain in **Object Information**. The updated Markdown sections always use the schema guidance, including when historical properties contain different text.
+
 ## Nodes
 
 | Icon | Node Kind | Display Name |
@@ -251,4 +277,4 @@ Creation capabilities can end at an account because the resource does not exist 
 
 ## Reference snapshot
 
-This reference follows the SOAWS v0.0.5 collector schema snapshot. Schema SHA-256: `395728f5382789b09b874b72fd541a179d3d8f1474b537ea9b14c1753ec1e143`.
+This reference follows the SOAWS v0.0.5 collector schema snapshot. Schema SHA-256: `cf835ea9d1bb6bd968cd39cd2ccf84cc75d8550f84a46d6f441f4720775540da`.
