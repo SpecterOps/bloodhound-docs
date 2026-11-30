@@ -9,6 +9,19 @@ import EarlyAccessAccessNote from '/snippets/feature-flag-user-managed.mdx';
 
 The **Findings Table** is an alternate view on the [Attack Paths](/analyze-data/findings/attack-paths) page. Use it to review many <Tooltip tip="A specific instance of an Attack Path that BloodHound Enterprise has identified as a high-value remediation point." cta="Learn more" href="/analyze-data/findings/attack-paths#findings">findings</Tooltip> at once, compare finding state across environments and zones, and triage high-volume result sets faster.
 
+## Prerequisites
+
+The **Findings Table** is enabled by default. To use it, you need access to the environments you want to analyze.
+
+<Note>
+  If [Environment Targeted Access Control (ETAC)](/manage-bloodhound/auth/environment-targeted-access-control) is enabled on your tenant, it can limit which findings and environments appear for your account. Two users can see different rows for the same filters depending on their access.
+</Note>
+
+If you want to investigate findings or change their status from the table, contact your account team to enable the following feature flags:
+
+- **Remediation Drawer** enables the Remediation drawer and the action bar for selected findings.
+- **Attack Paths Unified Findings Switchover** is also required to change finding status from the action bar.
+
 <Frame>
   <img src="/images/attack-paths/table-view.png" alt="A view of the Attack Paths page that shows the table view" />
 </Frame>
@@ -32,30 +45,6 @@ Each row in the table represents a single finding. The table displays the follow
 <Note>
   Some findings, typically called [list-based findings](/analyze-data/findings/attack-paths#list-based-finding), do not have a source principal.
 </Note>
-
-## Use cases
-
-Use the **Findings Table** to focus an investigation on a set of findings:
-
-- **Triage findings at scale:** Review a dense list of Attack Path findings and sort by Risk, date, status, or contextual columns. When Findings Prioritization is disabled, sort by severity instead.
-- **Focus an investigation:** Filter by Attack Path, object, severity, platform, environment, zone, and status to move from a broad result set to a smaller set that matches your investigation goal.
-- **Compare scope across environments or zones:** Select multiple environments or zones and review the matching findings together.
-- **Review finding state and recency:** Use **Status**, **First Seen**, and **Last Seen** to understand whether findings are open, in progress, accepted, remediated, deprecated, or orphaned, and when BloodHound Enterprise last updated them.
-- **Investigate or remediate a finding:** Select a finding to open it in **Explore** or review its remediation plan.
-- **Preserve table context:** Use the page URL to return to or share the same view, filters, and sort order.
-
-## Prerequisites
-
-Before you can use the **Findings Table**, you must have the following:
-
-- BloodHound Enterprise with the **Findings Table** Early Access feature enabled on the **Early Access Features** page.
-- Access to the environments you want to analyze.
-
-  <EarlyAccessAccessNote feature="Findings Table" />
-
-  <Note>
-    If [Environment Targeted Access Control (ETAC)](/manage-bloodhound/auth/environment-targeted-access-control) is enabled on your tenant, it can limit which findings and environments appear for your account. Two users can see different rows for the same filters depending on their access.
-  </Note>
 
 ## Identify new findings
 
@@ -81,13 +70,9 @@ A regression is a finding that BloodHound Enterprise detects again after a match
 
 **Regression** is an indicator, not a finding status. The finding keeps its current status, such as **Open**, **In Progress**, or **Accepted**.
 
-## Take action on a finding
+## Investigate and update findings
 
 Select findings to investigate a single finding or change the status of one or more findings.
-
-<Note>
-  Selecting findings and using the action bar requires the SpecterOps-managed **Remediation Drawer** feature flag. Changing finding status also requires the SpecterOps-managed **Attack Paths Unified Findings Switchover** feature flag. Contact your account team for help enabling these flags.
-</Note>
 
 To change finding status, you also need the `Administrator` or `Power User` role.
 
@@ -101,7 +86,17 @@ To change finding status, you also need the `Administrator` or `Power User` role
   </Step>
 
   <Step title="Review a finding (optional)">
-    Click a row to open its details in the [Remediation drawer](#open-a-finding-in-the-remediation-drawer). If the finding can be selected and is not already selected, the row is added to the selection. While the drawer is open, the action bar is hidden. Close the drawer to return to your selection and its actions.
+    Click a row to open its details in the Remediation drawer. You can open the drawer for a **Remediated** finding while keeping your existing selection. If the finding can be selected and is not already selected, the row is added to the selection. While the drawer is open, the action bar is hidden. Close the drawer to return to your selection and its actions.
+
+    The drawer displays the finding's severity, title, description, **Exposure** and **Impact** counts, and **First Seen** and **Last Seen** dates. For list-based findings, **Exposure** displays **N/A** when details load successfully.
+
+    <Frame>
+      <img src="/images/attack-paths/remediation-drawer-example.png" alt="An example of the remediation drawer after clicking a finding" />
+    </Frame>
+
+    In **Object Information**, review the principal's kind, zone, labels, and available properties. For relationship-based findings, the drawer opens on the **Target Principal** tab. Select **Source Principal** to review the other principal. List-based findings show one principal under **Source Principal**.
+
+    BloodHound uses the current object information when it is available. If it cannot retrieve the current information, the drawer shows the object details recorded during analysis. If neither is available, object information is unavailable.
   </Step>
 
   <Step title="Choose an action">
@@ -124,24 +119,6 @@ To change finding status, you also need the `Administrator` or `Power User` role
     The table refreshes after a status update. The default **Status** filter includes **In Progress**. If you customize the filter, include **In Progress** to keep findings visible after you mark them as being worked on.
   </Step>
 </Steps>
-
-## Open a finding in the remediation drawer
-
-<Note>
-  Opening a finding in the drawer requires the SpecterOps-managed **Remediation Drawer** feature flag. Contact your account team for help enabling it.
-</Note>
-
-Click a finding row to open the Remediation drawer. You can open the drawer for a **Remediated** finding while keeping your existing selection. Close the drawer to return to the table. If you have findings selected, the action bar reappears.
-
-The drawer displays the finding's severity, title, description, **Exposure** and **Impact** counts, and **First Seen** and **Last Seen** dates. For list-based findings, **Exposure** displays **N/A** when details load successfully.
-
-<Frame>
-  <img src="/images/attack-paths/remediation-drawer-example.png" alt="An example of the remediation drawer after clicking a finding" />
-</Frame>
-
-In **Object Information**, review the principal's kind, zone, labels, and available properties. For relationship-based findings, the drawer opens on the **Target Principal** tab. Select **Source Principal** to review the other principal. List-based findings show one principal under **Source Principal**.
-
-BloodHound uses the current object information when it is available. If it cannot retrieve the current information, the drawer shows the object details recorded during analysis. If neither is available, object information is unavailable.
 
 ## Filter findings
 
@@ -318,7 +295,7 @@ The following table describes the stored value and meaning of each finding statu
 
 ### User-driven transitions
 
-Use the [action menu](#take-action-on-a-finding) to change a finding's status:
+Use the [action menu](#investigate-and-update-findings) to change a finding's status:
 
 - **Open to In Progress:** Mark the finding as being worked on.
 - **In Progress to Open:** Mark the finding as open when it is no longer being worked on.
