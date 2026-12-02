@@ -5,6 +5,7 @@ sidebarTitle: "2026-12-07"
 ---
 
 import CollectorDeprecationNotice from '/snippets/resources/collector-deprecation-notice.mdx';
+import AttachPathsDetailsDeprecationNotice from '/snippets/resources/attach-paths-details-deprecation-notice.mdx';
 
 <Tip>
   Use the filters on the right side of this page to narrow down the updates by component. You can select multiple filters at the same time to refine your results.
@@ -15,7 +16,10 @@ import CollectorDeprecationNotice from '/snippets/resources/collector-deprecatio
 | **Release** | **BloodHound** | **OpenHound** | **SharpHound** | **AzureHound** |
 | 2026-12-07 | v9.11.0 | v0.6.0 | No release | No release |
 
+## Deprecation notices
+
 <CollectorDeprecationNotice />
+<AttachPathsDetailsDeprecationNotice />
 
 <Update label="OpenHound" description="New Feature" tags={["Data Collection"]}>
   {/*BED-10701*/}
@@ -42,6 +46,8 @@ import CollectorDeprecationNotice from '/snippets/resources/collector-deprecatio
   <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
 
   BloodHound Enterprise now includes a built-in [NHI label](/analyze-data/privilege-zones/labels#nhi) that identifies non-human identities, with default rules for Active Directory and Azure.
+
+  You can update, enable, or disable these rules, or create custom rules to match your definition of an NHI.
 </Update>
 
 <Update label="BloodHound" description="Enhancement" tags={["Administration"]}>
@@ -73,15 +79,20 @@ import CollectorDeprecationNotice from '/snippets/resources/collector-deprecatio
 
   <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
 
-  BloodHound now includes a retention policy system for the base graph and individual extensions. Use the retention policy API to manage these policies:
+  BloodHound now includes a global retention policy for the graph, plus separate policies for individual extensions. Use the retention policy API to manage these policies:
 
   - **Base policy**: Use `GET`, `PUT`, and `PATCH` on `/api/v2/graph-retention-policies/base/policy` to retrieve, create or update, and enable or disable the policy.
   - **Extension policy**: Use `GET`, `PUT`, `PATCH`, and `DELETE` on `/api/v2/graph-retention-policies/extensions/{extension_id}/policy` to retrieve, create or update, enable or disable, and delete the policy.
 
-  Both endpoints require the `retention_policies` feature flag and admin permissions.
+  All endpoints require administrator permissions.
 
-  - Disabling the base policy stops graph data pruning and causes extension policies to be ignored.
-  - The general age-out reconciliation control is now linked to the base retention policy. The existing `prune.ttl` configuration reads and writes the base policy's time to live (TTL), preserving the current setting when retention policies are enabled.
+  How retention policies work:
+
+  - The `analysis.reconciliation` setting controls both on-ingest reconciliation and age-out reconciliation. Enable it for retention policies to take effect.
+  - The base policy must be enabled for age-out pruning to run. If it is disabled, extension policies are ignored and graph data remains until on-ingest reconciliation removes it.
+  - The base policy sets the default retention period for graph data. BloodHound compares each node's `lastseen` value with the policy's time to live (TTL) threshold to determine when to prune it.
+  - You can set separate retention policies for data associated with specific extensions. An enabled extension policy takes precedence over the base policy for that extension's data. If you disable an extension policy, its data is excluded from age-out pruning while the base policy continues to apply to other graph data.
+  - The **General Data** duration on the **BloodHound Configuration** page is linked to the base policy's TTL. Changes to either setting are reflected in the other through the existing `prune.ttl` configuration.
 </Update>
 
 <Update label="BloodHound" description="Enhancement" tags={["Zone Builder"]}>
@@ -101,7 +112,7 @@ import CollectorDeprecationNotice from '/snippets/resources/collector-deprecatio
 
   Open related findings from Posture or a Privilege Zone's **Details** page with the selected zone and environment applied.
 
-  Links from Posture also carry over the attack path type and supported status filters.
+  Links from Posture also carry over the attack path type.
 </Update>
 
 <Update label="BloodHound" description="Enhancement" tags={["Post-Processing"]}>
