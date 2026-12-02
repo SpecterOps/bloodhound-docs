@@ -237,9 +237,7 @@ OpenHound checks for container indicators first, then falls back to a TTY check,
 
 ### Log format
 
-By default, OpenHound writes logs as human-readable text. Set `log_format` to `JSON` to switch to structured JSON logging, which is useful for ingestion into log aggregation systems.
-
-Use `"JSON"` for consistent structured logs from OpenHound and DLT. To keep the default text output, omit `log_format` or set `"text"`.
+Omit `log_format` for the default human-readable text output. Set `log_format = "JSON"` for structured logs from OpenHound and DLT.
 
 | Runtime Option | Environment Variable | Description |
 |-----------------|------------------------|--------------|
@@ -247,8 +245,6 @@ Use `"JSON"` for consistent structured logs from OpenHound and DLT. To keep the 
 
 <Warning>
   The value must be uppercase `JSON`. DLT's internal logger performs a case-sensitive check for `"JSON"` to decide whether to emit its own structured logs.
-
-  Any other casing (for example, `json` or `Json`) leaves DLT's internal log messages in text format even though OpenHound's own logs switch to JSON, resulting in mixed-format output.
 </Warning>
 
 ### Log level and rotation
@@ -338,7 +334,7 @@ The following parameters are configured under the `[data_writer]` section in the
 | `buffer_max_items` | DATA_WRITER__BUFFER_MAX_ITEMS | Positive integer item count buffered before a flush. Lower to reduce memory use; a lower file_max_items also limits this buffer.             | 5000          |
 | `file_max_items`   | DATA_WRITER__FILE_MAX_ITEMS   | Optional positive integer item limit per file. Lower for smaller batches; rotation is checked after a buffer flush, so the limit can be exceeded by a batch. | None         |
 | `file_max_bytes`   | DATA_WRITER__FILE_MAX_BYTES   | Optional positive integer byte limit per file, checked after a buffer flush. Omit to use destination recommendations when present, otherwise no explicit byte limit. | None |
-| `disable_compression` | DATA_WRITER__DISABLE_COMPRESSION | Boolean; set true to disable compression for formats that support it. This trades disk space for less compression work. | false |
+| `disable_compression` | DATA_WRITER__DISABLE_COMPRESSION | Boolean. Keep this set to `false` so collection output stays compressed. Preprocessing and graph conversion currently read only `.jsonl.gz` files. | false |
 
 ```toml Example for ~/.dlt/config.toml with data writing overrides
 [data_writer]
