@@ -509,7 +509,7 @@ For example, `destination.bloodhoundenterprise.token_id` maps to `DESTINATION__B
 | Failure | Resolution |
 | --- | --- |
 | AWS profile/provider or STS authentication | Refresh SSO or temporary credentials. Check the selected profile, its source chain, mounted credential/token files, role trust, and STS access. Expected authentication failures skip that profile; collection fails if none authenticate. Unexpected provider failures can stop the run. |
-| AWS request fails with an operation and error code | Check the named operation's permissions and role trust. For endpoint or connection failures, check region, network, proxy, and endpoint configuration. Resolve throttling or service availability before retrying. |
+| AWS request fails with an operation and error code | Permission denials during the organization survey stop the run before collection starts. During collection, permission denials are logged at `INFO` and collection continues where access allows. Review [partial collection and the final failed-call summary](#interpret-partial-collection). For endpoint or connection failures, check region, network, proxy, and endpoint configuration. Resolve throttling or service availability before retrying. |
 | BloodHound HTTP `401` or `403` | For `401`, check the destination token ID/key pair. For `403`, check token permissions for ingestion and collector operations. |
 | BloodHound HTTP `429` or `5xx`, or a destination connection error | Check destination availability, rate limits, URL, network, proxy, and TLS configuration before retrying. |
 | File or directory error | Check paths inside the container, mount permissions, free disk space, and file locks. Survey output must be writable. |
@@ -546,6 +546,8 @@ Scheduler polling and support uploads, standalone `create`, `searches`, and `rul
 
 ## Interpret partial collection
 
+Permission errors during the organization survey are fatal: collection does not start. After the survey, or when using `aws_config_file` directly, AWS permission denials such as `AccessDenied`, `AccessDeniedException`, and `UnauthorizedOperation` are informational. The collector skips the inaccessible work and continues with independent resources, services, accounts, and regions. Other inventory errors still stop collection.
+
 A collector identity with limited read access can produce an incomplete graph. When AWS lists a resource but denies a subsequent detail read, the collector retains the identifiers and attributes it already knows, records the failed read against that resource, and continues collecting its readable siblings. At supported detail-read boundaries, recoverable transport errors and throttling that persists after SDK retries also produce partial reads. A failed read leaves the affected attribute unknown; it does not establish that the attribute or resource is absent.
 
 Collection records expose the following diagnostics. For resources that produce graph nodes, the corresponding node properties use the names in the second column.
@@ -556,11 +558,17 @@ Collection records expose the following diagnostics. For resources that produce 
 | `UnknownAttributes` | `unknown_attributes` | Names of the attributes the collector could not read. |
 | `CollectionErrors` | `collection_errors` | A JSON-encoded array of errors, each with `resource_arn`, `operation`, `attribute`, and `error_code`. |
 
-For example, a KMS key that denies `kms:DescribeKey` remains a key node with `collection_partial = true` and `key_metadata` in `unknown_attributes`. The collector logs a warning beginning `AWS collection is partial`, with the resource, operation, attribute, and error code. Use these diagnostics to identify the failed read and review the [collection role's permissions and KMS key policies](/openhound/collectors/aws/configure-permissions#allow-kms-key-reads), then collect again after resolving the failure.
+For example, a KMS key that denies `kms:DescribeKey` remains a key node with `collection_partial = true` and `key_metadata` in `unknown_attributes`. The collector logs an `INFO` message beginning `AWS collection is partial`, identifying the failed operation, error code, and known account, region, and resource context. Use these diagnostics to identify the failed read and review the [collection role's permissions and KMS key policies](/openhound/collectors/aws/configure-permissions#allow-kms-key-reads), then collect again after resolving the failure.
 
 Some partial records cannot become graph nodes. EKS cluster and node-group list calls provide names without the native ARNs needed for conversion. When their description fails, the collector keeps a partial collection record but cannot emit the node. EKS access entries and Pod Identity associations are supporting records that do not emit their own nodes; their diagnostics remain on the collection records. Unknown role or policy details can also leave relationships missing from the graph.
 
-If an inventory call itself fails before returning resource identities, the collector cannot create partial records for unseen resources. Such failures propagate as fatal collection errors rather than successful empty inventories. An interrupted collection summary lists no accounts as collected; a completed summary lists authenticated accounts, but does not certify that every optional detail read succeeded. Review collection logs as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
+If an inventory call is denied before returning resource identities, the collector cannot create partial records for unseen resources. If a later page is denied, it retains records from earlier pages and continues independent collection work; it does not resume the denied pagination. Missing resources and relationships can therefore remain invisible in the graph even when collection completes successfully.
+
+At the end of a run with failed calls, the log includes an `INFO` section headed `AWS failed collection calls:` after the account summary. It lists failed inventory, detail, and deferred calls, including handled read failures. Each entry includes `operation` (service and API operation), `error_code`, `account`, `region`, `resource`, and `count`. Context is included when known; repeated failures with identical context share an entry and count. The section also reports failures gathered before an interrupted run ends. Each run starts with a fresh failed-call inventory.
+
+Review this section to identify affected operations and accounts, check the [collection permissions](/openhound/collectors/aws/configure-permissions), role trust, and applicable resource policies, then collect again after restoring access. For non-permission failures, also check the network and service conditions described in [Troubleshoot a failed run](#troubleshoot-a-failed-run).
+
+An interrupted account summary lists no accounts as collected; a completed summary lists authenticated accounts, but does not certify complete visibility. Review the final failed-call section as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
 
 ## Deployment examples
 
