@@ -44,7 +44,7 @@ Use the following flowchart to decide which settings to configure:
 flowchart TD
   START["Configure the AWS collector"] --> ORG{"Are the accounts in one<br/>AWS Organization?"}
   ORG -- "No: one account or<br/>independent accounts" --> FILE
-  ORG -- "Yes" --> SURVEY["Set management_account_id,<br/>management_role_name, and<br/>collector_assumed_role_name"]
+  ORG -- "Yes" --> SURVEY["Set management_account_id,<br/>management_role_name,<br/>collector_assumed_role_name,<br/>and member_role_source = #quot;management#quot;"]
   SURVEY --> IDENTITY{"Does the runtime provide the<br/>collector's AWS identity?<br/>EKS Pod Identity, IRSA, ECS, or EC2"}
   IDENTITY -- "Yes" --> RUNTIME["Omit collector_profile_name"]
   IDENTITY -- "No" --> PROFILE["Set collector_profile_name to<br/>the source AWS profile"]
@@ -172,6 +172,8 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
 
     The collector uses profiles without `bloodhound_collect = true`, such as `security-tooling` above, only as `source_profile` links.
 
+    Before collection, sign in on the host using the SSO source profile. For the example above, run `AWS_CONFIG_FILE=./openhound-aws-config aws sso login --profile security-tooling`. If you run the collector in Docker Compose, mount the host's SSO token cache as shown in the [deployment example](#deployment-examples).
+
     **`secrets.toml`**
 
     ```toml title="~/.dlt/secrets.toml"
@@ -207,6 +209,8 @@ Click the tab that matches the strategy of the AWS scope you want to collect.
     ```
 
     If two profiles resolve to the same account, the collector collects that account once.
+
+    Before collection, sign in on the host once per SSO session. For the shared `security` session above, run `AWS_CONFIG_FILE=./openhound-aws-config aws sso login --profile production`. If you run the collector in Docker Compose, mount the host's SSO token cache as shown in the [deployment example](#deployment-examples).
 
     **`secrets.toml`**
 
@@ -329,7 +333,7 @@ All keys below belong to `[sources.source.aws.credentials]`. Choose either file 
 | `source_config_file` | String path; `None` | Optional AWS shared-config input for the survey source identity. Use for a source profile in a nonstandard mounted file. This differs from `aws_config_file`, which selects a finished collection config and bypasses the survey. |
 | `management_role_name` | String; `None`, effectively `collector_assumed_role_name` | Survey role in the management account. Set when it differs from the member role. If the source already resolves to this role in this account, the collector skips the management AssumeRole hop. The role supplies Organizations data and management-account resources. |
 | `collector_profile_name` | String profile name; `None` | Optional survey source profile from the SDK's AWS configuration. Omit to use runtime credentials. Set for SSO, credential processes, shared-file credentials, or an existing role chain. This selects the survey source, not which accounts to collect from a supplied file. |
-| `collector_assumed_role_name` | String role name; `None` | Required when `aws_config_file` is unset. Role the management identity assumes in each active member account. Set to the member role you deployed; it must trust the management identity. |
+| `collector_assumed_role_name` | String role name; `None` | Required when `aws_config_file` is unset. Name of the IAM role in each active member account. With `member_role_source = "management"`, the management identity assumes the role and the role must trust that identity. With `member_role_source = "source"`, the starting identity from `collector_profile_name` or the runtime assumes the role directly and the role must trust that identity. |
 | `collector_assumed_role_session_name` | String; `None`, effectively `"openhound-aws-collection"` | Optional STS session name for the survey's role assumption and generated role profiles. Change to identify collection sessions in audit logs; use an AWS-valid role session name. |
 | `runtime_auth_mode` | String: `"auto"`, `"web_identity"`, `"default_chain"`; `"auto"` | Survey runtime authentication selection. `auto` selects web identity when `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE` name an existing token file, otherwise the SDK default chain. `web_identity` requires those values and the file, and forces the IRSA bootstrap profile when no source profile is selected. `default_chain` uses SDK credential resolution, including Pod Identity, ECS, or EC2. Normally omit; use explicit `web_identity` to prevent higher-priority environment credentials from displacing IRSA. Omit `collector_profile_name` when selecting a runtime identity; an explicit web-identity mode still requires the token environment even with a named profile. |
 | `survey_only` | Boolean; `false` | Set `true` to survey, write the generated AWS config and stop before collection. Applies only when `aws_config_file` is unset. See [review the AWS config](#review-the-aws-config-before-collection) for output paths, backups, and reuse. |
@@ -600,7 +604,7 @@ ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
   </Step>
 
   <Step title="Create the Docker Compose file">
-    Save the following Compose template as a `docker-compose.yaml` file, then run `docker compose up` to start the collector.
+    Save the following Compose template as a `docker-compose.yaml` file. If you use SSO, sign in on the host before collection and uncomment the `volumes` block to mount the host's `~/.aws/sso/cache` in the collector user's home directory. Ensure the container user can read the mounted cache. Then run `docker compose up` to start the collector.
 
     ```yaml title="docker-compose.yaml"
     x-scheduler: &scheduler
@@ -621,6 +625,10 @@ ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
           DESTINATION__BLOODHOUNDENTERPRISE__COLLECTOR_NAME: aws
           AWS_CONFIG_FILE: /app/.aws/config
           AWS_SHARED_CREDENTIALS_FILE: /app/.aws/credentials
+
+        # Uncomment for IAM Identity Center (SSO) profiles.
+        # volumes:
+        #   - ${HOME}/.aws/sso/cache:/home/nonroot/.aws/sso/cache:ro
 
         secrets:
           - source: secrets_aws
