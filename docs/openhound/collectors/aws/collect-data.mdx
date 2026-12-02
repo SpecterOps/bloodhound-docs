@@ -604,7 +604,11 @@ ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
   </Step>
 
   <Step title="Create the Docker Compose file">
-    Save the following Compose template as a `docker-compose.yaml` file. If you use SSO, sign in on the host before collection and uncomment the `volumes` block to mount the host's `~/.aws/sso/cache` in the collector user's home directory. Ensure the container user can read the mounted cache. Then run `docker compose up` to start the collector.
+    Save the following Compose template as a `docker-compose.yaml` file. If you use SSO, sign in on the host before collection and uncomment the `volumes` block to mount the host's `~/.aws/sso/cache` in the collector user's home directory. Ensure the container user can read the mounted cache.
+
+    For SSO-only deployments without `~/.aws/credentials`, remove `AWS_SHARED_CREDENTIALS_FILE` from the service environment, the `credentials_aws` mount from the service's `secrets` list, and the `credentials_aws` definition from the top-level `secrets` block. Alternatively, create an empty `~/.aws/credentials` file and keep the Compose settings as shown.
+
+    Run `docker compose up` to start the collector.
 
     ```yaml title="docker-compose.yaml"
     x-scheduler: &scheduler
