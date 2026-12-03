@@ -358,6 +358,25 @@ workers=5
 workers=10
 ```
 
+### Resource selection
+
+By default, a collector collects all of its default resources. To collect only some of them, set `resources` in the collector's source section of `config.toml`. OpenHound applies this setting to command-line collection and to scheduled collection.
+
+| Source option | Description                                                                                      | Default Value                  |
+|---------------|--------------------------------------------------------------------------------------------------|--------------------------------|
+| `resources`   | A list of resource names to collect. An empty list or a missing setting collects the collector's default resources. | Not set |
+
+```toml Example for ~/.dlt/config.toml resource selection
+[sources.source.okta]
+resources = ["<resource_name_1>", "<resource_name_2>"]
+```
+
+Keep the following rules in mind:
+
+- The value must be a list of non-empty strings. Any other value causes the collection to fail with a configuration error.
+- Each name must match a resource that the collector provides. An unknown name causes the collection to fail with an error that the resource was not found.
+- Resource names that you pass to [`openhound collect`](/openhound/community#collect) on the command line take precedence over the `resources` setting.
+
 ### Normalize parameters
 
 The normalize phase is responsible for converting data times and handling schema evolutions. It standardizes column/table names to be snake_case and is executed automatically between the extract and load phase.
