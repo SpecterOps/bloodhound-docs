@@ -234,6 +234,12 @@ The collector reads two keys from the profiles in an AWS config file, in additio
 
 When a profile cannot authenticate, the collector logs an error, skips that profile, and continues with the others. If the skipped profile is the `bloodhound_organization_management` profile, the collector collects no AWS Organizations data. Collection fails when no profile authenticates. A failed organization survey stops collection before any profile is used. The collector collects regional resources in every enabled region. For AWS STS and region discovery, it uses `AWS_DEFAULT_REGION` when set, otherwise the profile's `region`, otherwise `AWS_REGION`, and otherwise `us-east-1`.
 
+## Regional execution
+
+The collector collects regional resources in every account-enabled region. It finishes each account-region unit, including deferred reads and cleanup, before starting the next unit, even when accounts have different enabled regions. A failure in one unit does not prevent later regions or accounts from running. Global and nonregional resources retain their existing collection scope and are not repeated for each region.
+
+Regional execution is sequential as a mitigation for collection failures; this does not establish concurrency as the cause of network timeouts. Extraction worker settings do not enable parallel regional collection. There is no region include/exclude setting or parallel-region option.
+
 ## Review the AWS config before collection
 
 Use `survey_only` to inspect the AWS config file that the organization survey writes, or to edit it before collection, for example to exclude an account or to use a different role in one account.
@@ -342,7 +348,7 @@ All keys below are optional and belong to `[sources.source.aws]` in `config.toml
 
 | Key | Type / default | Explanation and when to change |
 | --- | --- | --- |
-| `max_pool_connections` | Positive integer; `50` | Maximum connections kept in each SDK HTTP connection pool. Increase for highly concurrent collection when the SDK reports pool exhaustion; this does not itself increase worker concurrency. |
+| `max_pool_connections` | Positive integer; `50` | Maximum connections kept in each SDK HTTP connection pool. Increase when the SDK reports pool exhaustion; this does not itself increase worker concurrency. |
 | `connect_timeout` | Positive integer seconds; `5` | Time allowed to establish an AWS connection. Increase for slow network connections or proxies. |
 | `read_timeout` | Positive integer seconds; `15` | Time allowed for an AWS response read. Increase when slow responses time out; longer values also delay failure detection. |
 | `max_attempts` | Nonnegative integer; `10` | SDK adaptive-mode retries after the initial request (up to eleven total attempts with the default). Set `0` to disable retries or increase for transient AWS failures. This is a retry count, separate from the framework HTTP attempt limit. |
@@ -483,9 +489,9 @@ Set `member_role_source` explicitly when upgrading an organization survey. The e
 
 ## Troubleshoot a failed run
 
-AWS collection, preprocessing, and conversion report fatal operational errors as `AWS collect failed`, `AWS preprocess failed`, or `AWS convert failed`, followed by the cause and a recovery hint. These commands exit with status `1` for a fatal failure, including failures while reading deferred resources or writing output. The scheduler also reports failures during configuration and service startup with `AWS scheduler failed`.
+AWS collection, preprocessing, and conversion report fatal operational errors as `AWS collect failed`, `AWS preprocess failed`, or `AWS convert failed`, followed by the cause and a recovery hint. These commands exit with status `1` when they cannot complete, such as a shared extraction failure or an output-write failure. Ordinary collection failures, including deferred-read failures, are isolated where independent work can continue. The scheduler also reports failures during configuration and service startup with `AWS scheduler failed`.
 
-Read the error before retrying. A command that fails after writing some output has not completed successfully. Supported partial reads are described in [Interpret partial collection](#interpret-partial-collection).
+Read the error before retrying. A command that fails after writing some output has not completed successfully. Collection outcomes and retained partial data are described in [Interpret partial collection](#interpret-partial-collection).
 
 ### Correct missing or invalid settings
 
@@ -508,8 +514,8 @@ For example, `destination.bloodhoundenterprise.token_id` maps to `DESTINATION__B
 
 | Failure | Resolution |
 | --- | --- |
-| AWS profile/provider or STS authentication | Refresh SSO or temporary credentials. Check the selected profile, its source chain, mounted credential/token files, role trust, and STS access. Expected authentication failures skip that profile; collection fails if none authenticate. Unexpected provider failures can stop the run. |
-| AWS request fails with an operation and error code | Permission denials during the organization survey stop the run before collection starts. During collection, permission denials are logged at `INFO` and collection continues where access allows. Review [partial collection and the final failed-call summary](#interpret-partial-collection). For endpoint or connection failures, check region, network, proxy, and endpoint configuration. Resolve throttling or service availability before retrying. |
+| AWS profile/provider or STS authentication | Refresh SSO or temporary credentials. Check the selected profile, its source chain, mounted credential/token files, role trust, and STS access. Ordinary authentication failures skip that profile and collection continues with the others; collection fails if none authenticate. |
+| AWS request fails with an operation and error code | Permission denials during the organization survey stop the run before collection starts. During collection, ordinary failures are logged at `INFO` and collection continues wherever independent work remains. Review [partial collection and the final failed-call summary](#interpret-partial-collection). For endpoint or connection failures, check region, network, proxy, and endpoint configuration. Resolve throttling or service availability before retrying. |
 | BloodHound HTTP `401` or `403` | For `401`, check the destination token ID/key pair. For `403`, check token permissions for ingestion and collector operations. |
 | BloodHound HTTP `429` or `5xx`, or a destination connection error | Check destination availability, rate limits, URL, network, proxy, and TLS configuration before retrying. |
 | File or directory error | Check paths inside the container, mount permissions, free disk space, and file locks. Survey output must be writable. |
@@ -526,9 +532,11 @@ export RUNTIME__LOG_CLI_LEVEL=DEBUG
 
 For Docker Compose or Kubernetes, apply them to the collector service or workload. `log_level` enables diagnostic records; `log_cli_level` also displays them in CLI console output. See [Runtime settings](/openhound/configuration#runtime-settings) for log locations and retention.
 
-AWS failure diagnostics include exception types and Python filename, function, and line locations. They omit arbitrary exception values, source lines, and local variables. AWS commands suppress `boto3`, `botocore`, `s3transfer`, and `urllib3` logs for the process lifetime, including between scheduled runs, to avoid SDK request, signing, and response details. DEBUG therefore does not enable raw SDK or HTTP transport traces.
+Handled collection failures use concise operation, error category, account, region, and resource diagnostics without Python tracebacks or structured exception fields. Fatal AWS command diagnostics can additionally include exception types and Python filename, function, and line locations at `DEBUG`; they omit arbitrary exception values, source lines, and local variables. AWS commands suppress `boto3`, `botocore`, `s3transfer`, and `urllib3` logs for the process lifetime, including between scheduled runs, to avoid SDK request, signing, and response details. DEBUG therefore does not enable raw SDK or HTTP transport traces.
 
 ### Recognize shared-framework limits
+
+When a shared or top-level collection failure leaves no usable data, the collector logs a concise failure and raises. The scheduled job is reported as `FAILED` and no output is uploaded. OpenHound 0.4.2 prints a scheduler traceback for this raised failure; this is an accepted framework limit. The scheduler remains available for subsequent jobs. The collector does not report this run as `COMPLETE`. Handled failures in partial runs do not produce collector or scheduler tracebacks.
 
 Malformed TOML or logging configuration can fail during shared OpenHound startup before the AWS collector loads and can still produce a traceback. Check TOML syntax and logging settings first when no AWS operation message appears.
 
@@ -546,9 +554,19 @@ Scheduler polling and support uploads, standalone `create`, `searches`, and `rul
 
 ## Interpret partial collection
 
-Permission errors during the organization survey are fatal: collection does not start. After the survey, or when using `aws_config_file` directly, AWS permission denials such as `AccessDenied`, `AccessDeniedException`, and `UnauthorizedOperation` are informational. The collector skips the inaccessible work and continues with independent resources, services, accounts, and regions. Other inventory errors still stop collection.
+A failed organization survey stops the run before inventory collection starts. After the survey, or when using `aws_config_file` directly, the collector isolates all ordinary collection exceptions, including permission denials, exhausted connection/read timeouts, other AWS API errors, and unexpected exceptions. SDK retries finish before a failed call is reported. Explicit cancellation and process termination still stop the run.
 
-A collector identity with limited read access can produce an incomplete graph. When AWS lists a resource but denies a subsequent detail read, the collector retains the identifiers and attributes it already knows, records the failed read against that resource, and continues collecting its readable siblings. At supported detail-read boundaries, recoverable transport errors and throttling that persists after SDK retries also produce partial reads. A failed read leaves the affected attribute unknown; it does not establish that the attribute or resource is absent.
+The collector retains earlier output and continues independent resources, items, reads, services, regions, and accounts. If pagination fails, earlier pages survive, but the failed iterator stops; the collector does not repeatedly restart or resume it. Failure during client creation, model validation, deferred work, or cleanup is reported at the affected collection scope. An independent read for a known resource can still run after another read fails.
+
+Review the `outcome` in the final `AWS collection summary:` log:
+
+| Outcome | Meaning |
+| --- | --- |
+| `complete` | Collection finished without recorded collection failures or skipped accounts. This does not extend the configured collection scope or prove that AWS exposes every resource. |
+| `partial` | Collection finished with recorded failures or skipped accounts. Usable output continues through processing and upload; some inventory or attributes remain unknown. |
+| `unable to collect` | The run could not complete, including when a shared or top-level failure leaves no usable data. The job fails and no output is uploaded. See [shared-framework limits](#recognize-shared-framework-limits). |
+
+A collector identity with limited read access can produce an incomplete graph. When AWS lists a resource but a subsequent detail read fails, the collector retains the identifiers and attributes it can safely preserve, records the failed read against that resource, and continues collecting its readable siblings. A failed read leaves the affected attribute unknown; it does not establish that the attribute or resource is absent.
 
 Collection records expose the following diagnostics. For resources that produce graph nodes, the corresponding node properties use the names in the second column.
 
@@ -562,13 +580,13 @@ For example, a KMS key that denies `kms:DescribeKey` remains a key node with `co
 
 Some partial records cannot become graph nodes. EKS cluster and node-group list calls provide names without the native ARNs needed for conversion. When their description fails, the collector keeps a partial collection record but cannot emit the node. EKS access entries and Pod Identity associations are supporting records that do not emit their own nodes; their diagnostics remain on the collection records. Unknown role or policy details can also leave relationships missing from the graph.
 
-If an inventory call is denied before returning resource identities, the collector cannot create partial records for unseen resources. If a later page is denied, it retains records from earlier pages and continues independent collection work; it does not resume the denied pagination. Missing resources and relationships can therefore remain invisible in the graph even when collection completes successfully.
+If an inventory call fails before returning resource identities, the collector cannot create partial records for unseen resources. If a later page fails, it retains records from earlier pages and continues independent collection work; it does not resume the failed pagination. Missing resources and relationships can therefore remain invisible in the graph even when the run finishes with usable partial output.
 
-At the end of a run with failed calls, the log includes an `INFO` section headed `AWS failed collection calls:` after the account summary. It lists failed inventory, detail, and deferred calls, including handled read failures. Each entry includes `operation` (service and API operation), `error_code`, `account`, `region`, `resource`, and `count`. Context is included when known; repeated failures with identical context share an entry and count. The section also reports failures gathered before an interrupted run ends. Each run starts with a fresh failed-call inventory.
+At the end of a run with failed calls, the log includes an `INFO` section headed `AWS failed collection calls:` after the account summary. It lists all recorded ordinary collection failures, including authentication, inventory, detail reads, model validation, deferred work, and cleanup. Each entry includes `operation` (service and API operation or collection step), `error_code`, `account`, `region`, `resource`, and `count`. Context is included when known; repeated failures with identical context share an entry and count. The section also reports failures gathered before an interrupted run ends. Each run starts with a fresh failed-call inventory.
 
 Review this section to identify affected operations and accounts, check the [collection permissions](/openhound/collectors/aws/configure-permissions), role trust, and applicable resource policies, then collect again after restoring access. For non-permission failures, also check the network and service conditions described in [Troubleshoot a failed run](#troubleshoot-a-failed-run).
 
-An interrupted account summary lists no accounts as collected; a completed summary lists authenticated accounts, but does not certify complete visibility. Review the final failed-call section as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
+The account summary separates `complete`, `partial`, and `skipped` accounts. A regional failure affects its account, not every authenticated account; use the failed-call entries to locate the affected region and resource. For a completed run, `collected` lists authenticated accounts, including partial ones. For an unable-to-collect run, `collected`, `complete`, and `partial` are empty; this does not erase earlier failed-call diagnostics. Review the final failed-call section as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
 
 ## Deployment examples
 
@@ -681,7 +699,7 @@ Before you install the chart, create the following resources in the same namespa
     kubectl create namespace openhound
     ```
 
-    Create a `config.toml` file with the non-sensitive runtime settings. The following example increases collection parallelism and explicitly disables S3 collection:
+    Create a `config.toml` file with the non-sensitive runtime settings. The following example sets extraction limits and explicitly disables S3 collection. Regional collection remains sequential:
 
     ```toml title="config.toml"
     [extract]
