@@ -1,0 +1,204 @@
+---
+title: 2026-12-08 Release Notes
+description: Learn about new features, enhancements, and fixed issues in BloodHound.
+sidebarTitle: "2026-12-08"
+---
+
+import DeprecationBulletCollector from '/snippets/resources/deprecation-bullet-collector-object-id.mdx';
+import DeprecationBulletAttackPathsDetails from '/snippets/resources/deprecation-bullet-attack-paths-details-api.mdx';
+import DeprecationBulletSqlAdmin from '/snippets/resources/deprecation-bullet-sqladmin.mdx';
+
+<Tip>
+  Use the filters on the right side of this page to narrow down the updates by component. You can select multiple filters at the same time to refine your results.
+</Tip>
+
+|     |     |     |     |     |
+| --- | --- | --- | --- | --- |
+| **Release** | **BloodHound** | **OpenHound** | **SharpHound** | **AzureHound** |
+| 2026-12-08 | v9.11.0 | v0.6.0 | No release | No release |
+
+## Deprecation notices
+
+The following features and components are deprecated:
+
+<DeprecationBulletAttackPathsDetails />
+<DeprecationBulletCollector />
+<DeprecationBulletSqlAdmin />
+
+<Update label="BloodHound" description="New Feature" tags={["OpenGraph"]}>
+  {/*BED-10670*/}
+  ## OpenGraph Data Quality <Badge color="green">General Availability</Badge>
+
+  Use [OpenGraph Data Quality](/collect-data/data-quality#structured-opengraph-data), now generally available and enabled by default.
+</Update>
+
+<Update label="OpenHound" description="New Feature" tags={["Data Collection"]}>
+  {/*BED-10701*/}
+  ## OpenHound AWS extension <Badge color="green">General Availability</Badge>
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  The OpenHound AWS extension for BloodHound Enterprise is now generally available.
+
+  Collect data from AWS accounts and organizations with the [AWS collector](/openhound/collectors/aws/overview), then upload the collected data to BloodHound Enterprise. The pre-installed AWS extension recognizes and processes the uploaded data.
+</Update>
+
+<Update label="BloodHound" description="New Feature" tags={["Zone Builder"]}>
+  {/*BED-9884*/}
+  ## Built-in NHI label
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  BloodHound Enterprise now includes a built-in [NHI label](/analyze-data/privilege-zones/labels#nhi) that identifies non-human identities, with default rules for Active Directory and Azure.
+
+  You can update, enable, or disable these rules, or create custom rules to match your definition of an NHI.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Administration"]}>
+  {/*BED-10707*/}
+  ## Additional Marketplace projects
+
+  Explore eight additional community OpenGraph projects in the **Marketplace** in BloodHound Enterprise and BloodHound Community Edition:
+  
+  - Agent-Hound
+  - Bloodhound-Kube
+  - BloodSOCer
+  - GitHoundPy
+  - GoLinHound
+  - IAMhounddog
+  - npmHound
+  - WinSSHound
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["OpenGraph"]}>
+  {/*BED-10166, BED-10165, BED-10151, BED-10149*/}
+  ## Configurable graph retention policies
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  BloodHound now includes a global retention policy for the graph, plus separate policies for individual extensions' graph data. Use the retention policy API to manage these policies:
+
+  - **Base policy**: Use `GET`, `PUT`, and `PATCH` on `/api/v2/graph-retention-policies/base/policy` to retrieve, create or update, and enable or disable the policy.
+  - **Extension policy**: Use `GET`, `PUT`, `PATCH`, and `DELETE` on `/api/v2/graph-retention-policies/extensions/{extension_id}/policy` to retrieve, create or update, enable or disable, and delete the policy.
+
+  All endpoints require administrator permissions.
+
+  How retention policies work:
+
+  - The `analysis.reconciliation` setting controls both on-ingest reconciliation and age-out reconciliation. Enable it for retention policies to take effect.
+  - The base policy must be enabled for age-out pruning to run. If it is disabled, extension policies are ignored and graph data remains until on-ingest reconciliation removes it.
+  - The base policy sets the default retention period for graph data. BloodHound compares each node's `lastseen` value with the policy's time to live (TTL) threshold to determine when to prune it.
+  - You can set separate retention policies for data associated with specific extensions. An enabled extension policy takes precedence over the base policy for that extension's data. If you disable an extension policy, its data is excluded from age-out pruning while the base policy continues to apply to other graph data.
+  - The **General Data** duration on the **BloodHound Configuration** page is linked to the base policy's TTL. Changes to either setting are reflected in the other through the existing `prune.ttl` configuration.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Attack Paths", "Zone Builder"]}>
+  {/*BED-10039, BED-10043*/}
+  ## Related findings from Posture and Privilege Zones
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  Open related findings from Posture or a Privilege Zone's **Details** page with the selected zone and environment applied.
+
+  Links from Posture also carry over the attack path type.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Zone Builder"]}>
+  {/*BED-10237*/}
+  ## Rule state changes by label
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  Change the enabled state of all rules associated with a label at once from the label summary.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Post-Processing"]}>
+  {/*BED-9933, BED-10696, BED-10697, BED-10698, BED-10699, BED-10700*/}
+  ## Azure post-processing
+
+  Improved the performance of Azure post-processing.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Post-Processing"]}>
+  {/*BED-9878*/}
+  ## Analysis performance
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  Improved the performance of the analysis process in BloodHound Enterprise environments.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Explore"]}>
+  {/*BED-10491*/}
+  ## Copy Entity panel properties
+
+  Copy a property exactly as stored from the **Entity** panel.
+  
+  Use the [copy icon](/analyze-data/explore/search#entity-panel) beside a property name to copy its field name, raw value, or—when BloodHound can convert a date unambiguously—its UTC timestamp in ISO 8601 format. Lists and objects copy as JSON.
+</Update>
+
+<Update label="BloodHound" description="Enhancement" tags={["Explore"]}>
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  ## Use privilege zones in pathfinding
+
+  BloodHound Enterprise represents each [privilege zone](/analyze-data/privilege-zones/overview) in the graph with a synthetic [Zone](/resources/nodes/zone) node. A traversable [MemberOfZone](/resources/edges/member-of-zone) edge connects each zone member to its Zone node.
+
+  You can now use these nodes and relationships in pathfinding to answer questions such as whether a path exists from Domain Users to Tier Zero.
+</Update>
+
+<Update label="OpenHound" description="Enhancement" tags={["Data Collection"]}>
+  {/*BED-10543*/}
+  ## Failed collection run recovery
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  Recover graph files from saved run data after collection completes, without collecting source data again.
+
+  OpenHound packages the recovered files for a separate manual upload to BloodHound Enterprise. Configure persistent storage to [keep saved runs](/openhound/enterprise#recover-a-saved-run) across container replacement.
+</Update>
+
+<Update label="OpenHound" description="Enhancement" tags={["Data Collection"]}>
+  {/*BED-10546*/}
+  ## Scheduled collection resource selection
+
+  <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" style={{ width: "25%" }}/>
+
+  Select resources for scheduled BloodHound Enterprise collection by [configuring resource names](/openhound/configuration#resource-selection) in a `config.toml` file or environment variables.
+
+  OpenHound already accepts resource names as CLI arguments for direct collection.
+</Update>
+
+<Update label="BloodHound" tags={["Fixed Issues"]}>
+  ## Fixed Issues
+
+  The following issues have been fixed in this release:
+
+  ### Analysis
+
+  - {/*BED-8709*/} Corrected Azure User Administrator role analysis so password reset paths to role-assignable groups are not reported when the role cannot reset their credentials.
+
+  The following analysis issues have been fixed in BloodHound Enterprise:
+
+  - {/*BED-10128*/} Corrected pathfinding and analysis to include edges that were previously missed during traversal. This may increase exposure and impact measurements.
+  
+  - {/*BED-10218*/} Added findings for edges newly considered during analysis. The corrected analysis may result in additional findings.
+  
+  - {/*BED-9920*/} Fixed generation of large default group findings for relationships that cross domain boundaries.
+
+  ### Configuration and settings
+
+  {/*BED-10772*/} Fixed an issue where users with the Administrator, Auditor, and Power User roles could lose access to certain environments when SAML/OIDC authentication was enabled with Just-In-Time (JIT) user creation.
+
+  ### Explore
+
+  - {/*BED-9976*/} Fixed an issue where a shortest path query could fail when its starting node was bound by a preceding `MATCH` clause.
+  
+  - {/*BED-10541*/} Fixed an issue causing the Entity Panel to flicker when users explored a node-based finding.
+
+  ### Zone Builder
+
+  {/*BED-9778*/} Fixed certification decisions for objects matched by multiple rules so the higher-priority zone is respected.
+</Update>
+`
