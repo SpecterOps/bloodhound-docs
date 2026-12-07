@@ -32,10 +32,6 @@ You can set these values in one of two places:
 | `secrets.toml` file | `[sources.source.aws.credentials]` section |
 | Environment variables | `SOURCES__SOURCE__AWS__CREDENTIALS` prefix |
 
-<Warning>
-  The beta must use the `openhound-aws` container image from the private ECR repository described in the [deployment examples](/openhound/collectors/aws/collect-data#deployment-examples). The public `openhound` image does not support AWS collection.
-</Warning>
-
 ## Choose an account collection strategy
 
 <CollectionStrategy />
@@ -463,7 +459,7 @@ All keys below belong to `[sources.source.aws.credentials]`. Choose either file 
 | `runtime_auth_mode` | String: `"auto"`, `"web_identity"`, `"default_chain"`; `"auto"` | Survey runtime authentication selection. `auto` selects web identity when `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE` name an existing token file, otherwise the SDK default chain. `web_identity` requires those values and the file, and forces the IRSA bootstrap profile when no source profile is selected. `default_chain` uses SDK credential resolution, including Pod Identity, ECS, or EC2. Normally omit; use explicit `web_identity` to prevent higher-priority environment credentials from displacing IRSA. Omit `collector_profile_name` when selecting a runtime identity; an explicit web-identity mode still requires the token environment even with a named profile. |
 | `survey_only` | Boolean; `false` | Set `true` to survey, write the generated AWS config and stop before collection. Applies only when `aws_config_file` is unset. See [review the AWS config](#review-the-aws-config-before-collection) for output paths, backups, and reuse. |
 
-The `survey` execution flag is supplied by the collection command; it is not an operator setting. [Removed beta settings](#upgrade-from-earlier-beta-versions) are rejected even if their values would otherwise be ignored.
+The `survey` execution flag is supplied by the collection command; it is not an operator setting. [Removed settings](#upgrade-from-earlier-versions) are rejected even if their values would otherwise be ignored.
 
 ### AWS SDK options
 
@@ -781,7 +777,7 @@ Use this alternative when the collector's AWS identity is already the management
   </Tab>
 </Tabs>
 
-## Upgrade from earlier beta versions
+## Upgrade from earlier versions
 
 `openhound-aws` 0.4.0 replaces the earlier AWS credential settings. Collection fails at startup when a removed setting is configured, and the error names its replacement.
 
@@ -819,7 +815,7 @@ Required settings use typed DLT configuration resolution. A missing-setting mess
 | Invalid connection or object limit | Set positive integers for `max_pool_connections`, `connect_timeout`, and `read_timeout`. Set nonnegative integers for `max_attempts` and `bucket_policy.max_objects`; `max_objects = 0` skips object inventory. |
 | Missing `destination.bloodhoundenterprise` setting | Enterprise ingestion requires nonblank `url`, `token_id`, and `token_key`. Scheduler startup additionally requires `collector_name`. These destination credentials are not required for local file conversion. |
 | Invalid `destination.bloodhoundenterprise.url` | Supply an HTTP(S) server URL with a hostname and a valid port if specified. Remove embedded credentials, query parameters, and fragments. |
-| Removed AWS credential settings | Follow [Upgrade from earlier beta versions](#upgrade-from-earlier-beta-versions), including environment overrides that still use removed keys. |
+| Removed AWS credential settings | Follow [Upgrade from earlier versions](#upgrade-from-earlier-versions), including environment overrides that still use removed keys. |
 
 For example, `destination.bloodhoundenterprise.token_id` maps to `DESTINATION__BLOODHOUNDENTERPRISE__TOKEN_ID`. Keep tokens in `secrets.toml` or the deployment's secret environment. AWS authentication can use SDK profiles or the runtime provider chain; explicit static AWS keys and a role ARN are not universally required.
 
@@ -911,30 +907,14 @@ Before continuing, ensure that a valid `secrets.toml` file is available and cont
 
 The Docker Compose example assumes that the secrets file is stored in the user's home directory at `~/.dlt/secrets.toml`.
 
-The `openhound-aws` container image is available from the following private ECR repository:
-
-```text
-ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
-```
-
-<Note>
-  The password to the private container repository will be provided by SpecterOps.
-</Note>
+The `openhound-aws` container image is publicly available from GitHub Container Registry at `ghcr.io/specterops/openhound-aws`. No registry login is required. The examples below use `latest`, which follows full releases; use a `vX.Y.Z` release tag to pin a specific version.
 
 <Steps>
-  <Step title="Log in to the private repository">
-    Configure the Docker CLI to authenticate to the private repository. When prompted for the password, enter the SpecterOps-provided repository password.
-
-    ```bash
-    docker login --username ecr-proxy ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
-    ```
-  </Step>
-
   <Step title="Pull the OpenHound AWS image">
     Test that you can pull the `openhound-aws` image. You can replace `docker` with `podman` if needed.
 
     ```bash
-    docker pull ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws/openhound/openhound-aws:latest
+    docker pull ghcr.io/specterops/openhound-aws:latest
     ```
   </Step>
 
@@ -947,7 +927,7 @@ ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
 
     ```yaml title="docker-compose.yaml"
     x-scheduler: &scheduler
-      image: ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws/openhound/openhound-aws:latest
+      image: ghcr.io/specterops/openhound-aws:latest
       restart: unless-stopped
       init: true
 
@@ -994,15 +974,9 @@ ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
 
 ### Kubernetes
 
-You can deploy the AWS collector with the example [OpenHound Helm chart](https://github.com/SpecterOps/OpenHound/tree/main/deployments/helm/openhound). This example uses the beta `openhound-aws` image from the private registry and assumes that the Kubernetes namespace is `openhound`.
+You can deploy the AWS collector with the example [OpenHound Helm chart](https://github.com/SpecterOps/OpenHound/tree/main/deployments/helm/openhound). This example uses the public `ghcr.io/specterops/openhound-aws` image and assumes that the Kubernetes namespace is `openhound`. No registry pull secret is required.
 
 Before you install the chart, create the following resources in the same namespace as the Helm release:
-
-- A registry pull secret named `regcred` containing credentials for the private registry.
-
-  <Note>
-    The password to the private registry will be provided by SpecterOps.
-  </Note>
 
 - An `openhound-aws-config` ConfigMap containing `config.toml`.
 - An `openhound-aws-secrets` Secret containing `secrets.toml`.
@@ -1079,39 +1053,13 @@ Before you install the chart, create the following resources in the same namespa
     ```
   </Step>
 
-  <Step title="Create the registry pull secret">
-    Create a dedicated Docker configuration directory for the private collector registry credential. Do not use your normal Docker configuration file, which may contain credentials for multiple registries.
-
-    If Docker uses `credsStore` or `credHelpers`, do not copy that configuration file directly. Export a registry-specific file with inline authentication, or create the Secret from the registry credentials supplied by your secrets manager. Do not commit the file to source control.
-
-    Before creating `regcred`, confirm that the dedicated configuration file contains an `auths` entry for `ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws`.
-
-    ```bash
-    docker --config <path_to_docker_config_dir> login \
-      --username=ecr-proxy \
-      ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws
-
-    kubectl create secret generic regcred \
-      --namespace openhound \
-      --from-file=.dockerconfigjson=<path_to_docker_config_dir>/config.json \
-      --type=kubernetes.io/dockerconfigjson
-    ```
-
-    <Note>
-      See Docker's documentation for [stdin authentication](https://docs.docker.com/reference/cli/docker/login/#password-stdin) and Kubernetes' documentation for [creating a pull Secret from an existing credentials file](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/).
-    </Note>
-  </Step>
-
   <Step title="Create the Helm values file">
     Save the following as `values.yaml`. Replace any placeholder configuration values with values for your environment.
 
     ```yaml title="values.yaml"
     image:
-      repository: ec-e7d32cd970094ca9839c97a7c4abb4d2.ecs.us-east-2.on.aws/openhound/openhound-aws
+      repository: ghcr.io/specterops/openhound-aws
       tag: "latest"
-
-    imagePullSecrets:
-      - name: regcred
 
     env:
       AWS_CONFIG_FILE: /app/aws/config
