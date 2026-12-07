@@ -1,0 +1,138 @@
+---
+title: Cypher Queries
+description: AWS extension Cypher queries
+icon: code
+---
+
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
+
+The following custom Cypher queries can be imported into BloodHound Enterprise to enhance visibility.
+
+<Info>
+These queries are defined in the [JSON query files](https://github.com/SpecterOps/openhound-aws/tree/dev/extension/saved_searches).
+</Info>
+
+## AWS: Account-Root-Trusting Role with Path to Account Takeover
+
+Same-account principals with an unconditional AWS_CanAssumeRole edge into a role whose serialized trust policy mentions its own account root, followed by a 1–3 hop attack path to that same account. Returns the initial assumption edge and the bounded takeover path. This is a screening heuristic: a root ARN elsewhere in the policy does not prove the matching Allow statement trusts all principals in the account.
+
+```cypher
+MATCH p=(q)-[t:AWS_CanAssumeRole]->(r:AWS_Role)-[:AWS_CanAssumeRole|AWS_CanAssumeRoleViaIRSA|AWS_CanAssumeRoleViaPodIdentity|AWS_CanAssumeRoleWithSAML|AWS_CanAssumeRoleWithWebIdentity|AWS_CanUpdateAssumeRolePolicyAndAssume|AWS_CanCreateAndAssumeAdminRole|AWS_CanCreateOIDCProviderAndAssumeRole|AWS_CanCreateSAMLProviderAndAssumeRole|AWS_CanUpdateOIDCProviderThumbprint|AWS_CanUpdateSAMLProvider|AWS_CanPassRoleToService|AWS_CanCreateAndPassAdminRole|AWS_CanCreateAccessKey|AWS_CanCreateLoginProfile|AWS_CanUpdateLoginProfile|AWS_CanCreateAndAccessAdminUser|AWS_CanUpdateSelfPolicy|AWS_CanUpdateOtherPolicy|AWS_CanUpdateLambdaCode|AWS_CanUpdateLambdaConfiguration|AWS_LambdaFunctionWrite|AWS_LambdaFunctionAll|AWS_CanUpdateCloudFormationStack|AWS_CanExecuteCloudFormationChangeSet|AWS_CanModifyEC2InstanceAttribute|AWS_EC2CanVolumeSwap|AWS_SSMCanSendCommand|AWS_SSMCanStartSession|AWS_CanCreateEKSPodIdentityAssociation|AWS_CanCreateAndAssociateEKSAccessEntry|AWS_ClusterHasNodeGroup|AWS_NodeGroupHasRole|AWS_S3BucketAll|AWS_Contains|AWS_RunsAs|AWS_CanGetSSMParameter*1..3]->(acc:AWS_Account)
+WHERE q.account_id = r.account_id
+AND COALESCE(t.trust_policy_conditions, '') = ''
+AND r.assume_role_policy_document CONTAINS 'arn:aws:iam::' + r.account_id + ':root'
+AND r.account_id = acc.account_id
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [account-root-trusting-role-to-takeover.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/account-root-trusting-role-to-takeover.json) file.
+
+## AWS: Account Trusts
+
+A map of all cross-account role trusts between accounts — each edge is an account whose roles trust principals in another account. Surfaces the inter-account trust surface of the organization.
+
+```cypher
+MATCH p=(a:AWS_Account)-[:AWS_HasExternalRoleTrust]->(b:AWS_Account)
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [account-trusts.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/account-trusts.json) file.
+
+## AWS: Account Trusts Inbound to Management Account
+
+Cross-account role trusts extended by the organization's management account — roles in the management account that trust principals in other accounts, i.e. the inbound access surface into the management account. The management account is identified by account_id = management_account_id.
+
+```cypher
+MATCH p=(a:AWS_Account)-[:AWS_HasExternalRoleTrust]->(b:AWS_Account)
+WHERE a.account_id = a.management_account_id
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [account-trusts-inbound-management.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/account-trusts-inbound-management.json) file.
+
+## AWS: Cross-Account Role Assumption to Account Takeover
+
+Cross-account escalation to account takeover: a role assumes a role in a different account, and from that assumed role a 1-3 hop attack path reaches control of the assumed role's own account. Surfaces cases where crossing an account boundary via role assumption leads to full takeover of the target account.
+
+```cypher
+MATCH p=(a:AWS_Role)-[:AWS_CanAssumeRole]->(b:AWS_Role)-[:AWS_CanAssumeRole|AWS_CanAssumeRoleViaIRSA|AWS_CanAssumeRoleViaPodIdentity|AWS_CanAssumeRoleWithSAML|AWS_CanAssumeRoleWithWebIdentity|AWS_CanUpdateAssumeRolePolicyAndAssume|AWS_CanCreateAndAssumeAdminRole|AWS_CanCreateOIDCProviderAndAssumeRole|AWS_CanCreateSAMLProviderAndAssumeRole|AWS_CanUpdateOIDCProviderThumbprint|AWS_CanUpdateSAMLProvider|AWS_CanPassRoleToService|AWS_CanCreateAndPassAdminRole|AWS_CanCreateAccessKey|AWS_CanCreateLoginProfile|AWS_CanUpdateLoginProfile|AWS_CanCreateAndAccessAdminUser|AWS_CanUpdateSelfPolicy|AWS_CanUpdateOtherPolicy|AWS_CanUpdateLambdaCode|AWS_CanUpdateLambdaConfiguration|AWS_LambdaFunctionWrite|AWS_LambdaFunctionAll|AWS_CanUpdateCloudFormationStack|AWS_CanExecuteCloudFormationChangeSet|AWS_CanModifyEC2InstanceAttribute|AWS_EC2CanVolumeSwap|AWS_SSMCanSendCommand|AWS_SSMCanStartSession|AWS_CanCreateEKSPodIdentityAssociation|AWS_CanCreateAndAssociateEKSAccessEntry|AWS_ClusterHasNodeGroup|AWS_NodeGroupHasRole|AWS_S3BucketAll|AWS_Contains|AWS_RunsAs|AWS_CanGetSSMParameter*1..3]->(acc:AWS_Account)
+WHERE NOT a.account_id = b.account_id AND b.account_id = acc.account_id
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [cross-account-assumption-to-account-takeover.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/cross-account-assumption-to-account-takeover.json) file.
+
+## AWS: Cross-Account Inbound Role Assumption to Tier Zero
+
+Non-Tier-Zero roles in one account that can assume a Tier Zero role in a different account — cross-account escalation paths into Tier Zero. Tier Zero membership comes from BloodHound's Tag_Tier_Zero label; the cross-account condition (a.account_id \<> b.account_id) restricts results to assumption paths that cross an account boundary.
+
+```cypher
+MATCH p=(a:AWS_Role)-[:AWS_CanAssumeRole]->(b:AWS_Role:Tag_Tier_Zero)
+WHERE a.account_id <> b.account_id
+AND NOT a:Tag_Tier_Zero
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [cross-account-inbound-tier0-assumption.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/cross-account-inbound-tier0-assumption.json) file.
+
+## AWS: Inline Administrator Policy
+
+Tier Zero roles and users that have at least one inline policy, no directly attached managed policy (AWS_HasPolicy), and a traversable account-takeover edge. Inline policies are stored on the principal, not represented by AWS_HasPolicy edges. This is a screening heuristic: group policies or other permissions can also contribute to the takeover edge; the query does not prove the inline policy grants AdministratorAccess.
+
+```cypher
+MATCH p=(n:Tag_Tier_Zero)-[r]->(:AWS_Account)
+WHERE (n:AWS_Role OR n:AWS_User)
+AND size(n.inline_policies) > 0
+AND NOT (n)-[:AWS_HasPolicy]->()
+AND r.is_traversable = true
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [inline-administrator-policy.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/inline-administrator-policy.json) file.
+
+## AWS: OIDC Trust Without Subject Condition
+
+OIDC provider-to-role assumption edges whose trust statement has no sub (subject) condition key. Inspects the statement-specific trust_policy_conditions on AWS_CanAssumeRoleWithWebIdentity, so conditions on other statements and incidental sub text do not hide a result. Returns the provider and role with their assumption edge. A present sub key can still be overly broad; this query only detects its absence.
+
+```cypher
+MATCH p=(:AWS_OIDCProvider)-[t:AWS_CanAssumeRoleWithWebIdentity]->(r:AWS_Role)
+WHERE NOT COALESCE(t.trust_policy_conditions, '') =~ '(?s).*"([^"]*:)?sub"\\s*:.*'
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [oidc-trust-without-subject-condition.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/oidc-trust-without-subject-condition.json) file.
+
+## AWS: Third-Party Vendor Confused Deputy to Account Takeover
+
+Cross-account principals with an AWS_CanAssumeRole edge carrying no unresolved trust-policy conditions, followed by a 1–3 hop attack path from the assumed role to its own account. Returns the initial assumption edge and the bounded takeover path. Flags potential vendor confused-deputy exposure for review; an empty condition string does not establish whole-account trust or prove every principal in the source account can assume the role.
+
+```cypher
+MATCH p=(v)-[t:AWS_CanAssumeRole]->(r:AWS_Role)-[:AWS_CanAssumeRole|AWS_CanAssumeRoleViaIRSA|AWS_CanAssumeRoleViaPodIdentity|AWS_CanAssumeRoleWithSAML|AWS_CanAssumeRoleWithWebIdentity|AWS_CanUpdateAssumeRolePolicyAndAssume|AWS_CanCreateAndAssumeAdminRole|AWS_CanCreateOIDCProviderAndAssumeRole|AWS_CanCreateSAMLProviderAndAssumeRole|AWS_CanUpdateOIDCProviderThumbprint|AWS_CanUpdateSAMLProvider|AWS_CanPassRoleToService|AWS_CanCreateAndPassAdminRole|AWS_CanCreateAccessKey|AWS_CanCreateLoginProfile|AWS_CanUpdateLoginProfile|AWS_CanCreateAndAccessAdminUser|AWS_CanUpdateSelfPolicy|AWS_CanUpdateOtherPolicy|AWS_CanUpdateLambdaCode|AWS_CanUpdateLambdaConfiguration|AWS_LambdaFunctionWrite|AWS_LambdaFunctionAll|AWS_CanUpdateCloudFormationStack|AWS_CanExecuteCloudFormationChangeSet|AWS_CanModifyEC2InstanceAttribute|AWS_EC2CanVolumeSwap|AWS_SSMCanSendCommand|AWS_SSMCanStartSession|AWS_CanCreateEKSPodIdentityAssociation|AWS_CanCreateAndAssociateEKSAccessEntry|AWS_ClusterHasNodeGroup|AWS_NodeGroupHasRole|AWS_S3BucketAll|AWS_Contains|AWS_RunsAs|AWS_CanGetSSMParameter*1..3]->(acc:AWS_Account)
+WHERE v.account_id <> r.account_id
+AND COALESCE(t.trust_policy_conditions, '') = ''
+AND r.account_id = acc.account_id
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [vendor-confused-deputy-to-takeover.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/vendor-confused-deputy-to-takeover.json) file.
+
+## AWS: Workloads Running as Tier Zero Roles with Account Takeover
+
+Workloads (compute resources connected via AWS_RunsAs) that run as a Tier Zero role which in turn has a traversable edge into an AWS_Account. Compromising the workload yields the Tier Zero role's credentials and, through it, account takeover.
+
+```cypher
+MATCH p=()-[:AWS_RunsAs]->(b:AWS_Role:Tag_Tier_Zero)-[r]->(:AWS_Account)
+WHERE r.is_traversable = true
+RETURN p
+LIMIT 1000
+```
+
+This query can be imported into BloodHound from the [workload-runs-as-tier0-account-takeover.json](https://github.com/SpecterOps/openhound-aws/blob/dev/extension/saved_searches/workload-runs-as-tier0-account-takeover.json) file.
