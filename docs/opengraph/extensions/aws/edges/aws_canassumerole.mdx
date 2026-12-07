@@ -5,7 +5,7 @@ description: "AWS_CanAssumeRole direction, traversability, and interpretation in
 
 <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
 
-Principal can call sts:AssumeRole to assume a role (dual authorization: IAM policy + trust policy).
+The principal can call `sts:AssumeRole` to assume the target role.
 
 ## Edge Schema
 
@@ -35,7 +35,9 @@ graph LR
 
 ## Interpretation
 
-The collector projects an authorized STS assumption to the target role. Trust and identity/resource-policy evaluation determine whether the request is allowed. A trust declaration alone is represented by AWS_Trusts/AWS_TrustedBy and is not equivalent to this capability.
+For cross-account access, the role's trust policy must allow the request and the caller's identity policy must allow `sts:AssumeRole`. Within the same account, a role's trust policy can grant `sts:AssumeRole` directly to an IAM user without a separate identity-policy `Allow`. [AWS STS AssumeRole documentation](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+
+The collector evaluates authorization to determine whether to emit this edge. `AWS_Trusts` and `AWS_TrustedBy` record trust declarations.
 
 ## Authorization evidence
 
