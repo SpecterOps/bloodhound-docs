@@ -1,0 +1,33 @@
+---
+title: Overview
+description: Learn about the AWS OpenGraph extension for BloodHound.
+---
+
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
+
+The AWS extension is an OpenGraph extension that enables BloodHound Enterprise to model AWS accounts, IAM identities, resources, and their authorization relationships as graph data.
+
+It adds AWS-specific [nodes](/opengraph/extensions/aws/schema#nodes), [edges](/opengraph/extensions/aws/schema#edges), [Cypher queries](/opengraph/extensions/aws/queries), and [Privilege Zone rules](/opengraph/extensions/aws/privilege-zone-rules) to help you visualize and analyze AWS configurations in BloodHound Enterprise.
+
+In BloodHound Enterprise, AWS is supported as a pre-installed extension. Use [OpenGraph Extension Management](/opengraph/extensions/manage) to verify the installed version or upload a newer supported schema manually.
+
+## AWS Attack Paths
+
+Role assumption can connect identities within an account or across account boundaries. The extension models [role assumption](/opengraph/extensions/aws/edges/aws_canassumerole) separately from [cross-account trust declarations](/opengraph/extensions/aws/edges/aws_hasexternalroletrust): a trust declaration alone does not establish permission to assume a role. Use the saved Cypher queries to explore cross-account trusts and role assumption paths into Tier Zero.
+
+IAM permissions can enable privilege escalation through techniques such as [rewriting a principal's own policies](/opengraph/extensions/aws/edges/aws_canupdateselfpolicy) or [creating and assuming an administrator role](/opengraph/extensions/aws/edges/aws_cancreateandassumeadminrole). The extension models these combined capabilities as traversable edges. Review collected authorization evidence and unresolved conditions when assessing a path; an IAM allow statement alone does not establish an unconditional Attack Path.
+
+Compute workloads can connect resource access to privileged identities. The [runs-as relationship](/opengraph/extensions/aws/edges/aws_runsas) links EC2 instances, Lambda functions, and CloudFormation stacks to their IAM roles. The saved queries include workloads running as Tier Zero roles with a traversable edge to an account, helping you investigate workload paths to account takeover.
+
+Organization policies provide context for account permissions. The extension links accounts to applicable [service control policies](/opengraph/extensions/aws/nodes/aws_servicecontrolpolicy) and [resource control policies](/opengraph/extensions/aws/nodes/aws_resourcecontrolpolicy), including inherited policies. These associations retain policy evidence and do not independently form Attack Path steps.
+
+## Available Collectors
+
+- [OpenHound AWS collector](/openhound/collectors/aws/overview): The SpecterOps-supported collector for retrieving AWS account and organization data for BloodHound Enterprise.
+
+## Related Pages
+
+- [Schema reference](/opengraph/extensions/aws/schema)
+- [Cypher queries](/opengraph/extensions/aws/queries)
+- [Privilege Zone rules](/opengraph/extensions/aws/privilege-zone-rules)
+- [OpenHound AWS collector overview](/openhound/collectors/aws/overview)
