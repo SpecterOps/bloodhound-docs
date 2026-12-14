@@ -7,7 +7,7 @@ export const ConfigurePrivilegeZones = ({ source, slug }) => {
       </p>
 
       <p>
-        You can find links to download JSON files for each query from GitHub in the <a href={`/opengraph/extensions/${slug}/privilege-zone-rules`}>query documentation</a>. Import these files into BloodHound Community Edition using the <a href="/analyze-data/explore/cypher-search#import-and-export">query import workflow</a>.
+        You can find links to download JSON files for each query from GitHub in the <a href={`/opengraph/extensions/${slug}/privilege-zone-rules`}>query documentation</a>.
       </p>
     </>
   );
