@@ -3,8 +3,6 @@ export const CollectUploadData = ({
   source,
   openHoundCollectorName,
   openHoundCollectorUrl,
-  alternateCollectorName,
-  alternateCollectorUrl,
 }) => {
   return (
     <>
@@ -15,9 +13,6 @@ export const CollectUploadData = ({
       <ul>
         <li>
           <a href={openHoundCollectorUrl}>{openHoundCollectorName}</a>: The SpecterOps-supported collector for {source}.
-        </li>
-        <li>
-          <a href={alternateCollectorUrl}>{alternateCollectorName}</a>: An alternative collector that can also produce data for the {source} extension.
         </li>
       </ul>
 
