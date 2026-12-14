@@ -4,13 +4,23 @@ title: Data Reconciliation and Retention
 
 <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only"/>
 
-## Data reconciliation
+Reconciliation keeps the graph current as BloodHound Enterprise ingests data and removes data that has aged past its retention period. Analysis is a broader job. It rebuilds attack paths, updates findings, and generates posture metrics from the graph.
 
-BloodHound Enterprise (BHE) will perform data reconciliation. That is, BHE will automatically update changes identified during subsequent data collections, such as the removal of group membership, role assignments, access control list changes, etc.
+Analysis is not a separate manual reconciliation command, though age-out cleanup runs during analysis when reconciliation is enabled.
 
-### HasSession edge reconciliation
+<Note>
+  For details about what analysis runs and what triggers it, see [Analysis Process](/analyze-data/findings/analysis).
+</Note>
 
-[HasSession](/resources/edges/has-session) edges are generated to indicate patterns of behavior rather than session active at any exact moment. For this reason, HasSession edges are only reconciled based on their retention/time-to-live expiring, rather than reconciling upon follow-on collections no longer seeing the active session.
+| Data maintenance work | Trigger | What happens |
+| --- | --- | --- |
+| Ingest reconciliation | A later collection is ingested | BloodHound Enterprise updates changes represented by the new collection, such as removed group membership, role assignments, and access control list changes. |
+| Age-out reconciliation | Analysis runs and data exceeds its configured retention period | BloodHound Enterprise removes stale data according to its last-seen timestamp and retention settings. |
+| Analysis | Scheduled analysis or **Analyze Now** | BloodHound Enterprise rebuilds attack paths, updates findings, and generates posture metrics. When reconciliation is enabled, the next analysis also processes data eligible for age-out. |
+
+## HasSession edge reconciliation
+
+[HasSession](/resources/edges/has-session) edges represent patterns of behavior rather than a session active at an exact moment. A later collection that no longer sees a session does not remove the edge. BloodHound Enterprise removes a HasSession edge when its configured session retention period expires during age-out reconciliation.
 
 If you need to refresh session data immediately, an administrator can delete **HasSession** edges from **Database Management** before recollecting session data instead of waiting for the retention window to expire.
 
@@ -18,14 +28,14 @@ If you need to refresh session data immediately, an administrator can delete **H
   Manual **HasSession** edge deletion is generally only necessary in BloodHound Community. In BloodHound Enterprise, **HasSession** edges reconcile automatically based on the configured retention period. Delete them manually only when you need to refresh session data immediately instead of waiting for that retention window to expire.
 </Note>
 
-## Data retention
+## Retention periods and last seen
 
-BloodHound Enterprise (BHE) implements data retention, i.e., a time-to-live where data that has not been collected and ingested for a certain period will get deleted from BHE. This retention period is configurable and is by default:
+BloodHound Enterprise uses a time-to-live (TTL) to determine when data can be removed during age-out reconciliation. The default TTLs are:
 
 * Session Data, i.e. [HasSession](/resources/edges/has-session) edges: 3 days
 * General Data, i.e. objects/nodes and relationships/edges, excluding HasSession edges: 7 days
 
-Tier Zero tags on deleted nodes will remain, and the Group Management page will show the deleted node as an object ID.
+The reconciliation setting must be enabled for ingest reconciliation and age-out cleanup to run. Expired data is removed during the next analysis. Tier Zero tags on deleted nodes remain, and the Group Management page shows the deleted node as an object ID.
 
 Data retention periods can be changed at ⚙️ > Administration > BloodHound Configuration:
 
@@ -33,11 +43,11 @@ Data retention periods can be changed at ⚙️ > Administration > BloodHound Co
   <img src="/assets/image-57.png" alt=""/>
 </Frame>
 
-Retention means BHE does not assume that lack of visibility during a single collection means that an object or edge no longer exists; it's possible that the most recent collection, for example, if BHE doesn't see a user object for some reason (operational issue, collection scoped to another domain, etc.).
+BloodHound Enterprise does not treat missing data in a single collection as proof that an object or edge no longer exists. For example, a collection may miss a user because of an operational issue or because it is scoped to another domain. The data remains until its last-seen timestamp exceeds the configured TTL.
 
-On objects, this timestamp is updated for both visibility of the object itself and visibility to references of the object. For example, if an object is deleted, but the SID remains present in an ACE applied to some other remaining object, this timestamp will be updated, and the object will appear present in BHE.
+For objects, the timestamp is updated when a collection includes the object or a reference to it. For example, if an object is deleted but its SID remains in an access control entry (ACE) on another object, the reference updates the timestamp. The deleted object can therefore remain visible longer than the configured TTL measured from when the object itself was last collected.
 
-To implement this, BHE stores a timestamp on every data point, updated whenever a new collection includes the same data point. The timestamp on nodes can be seen as the "Last Seen by BloodHound" property in every node's entity panel on the **Explore** page.
+BloodHound Enterprise stores a timestamp on each data point and updates it when a new collection sees that data point. For nodes, view the timestamp in the **Last Seen by BloodHound** property in the node's entity panel on the **Explore** page.
 
 <Frame>
   <img src="/images/data_collectors/data-retention-last-seen.png" alt="Last Seen by BloodHound property in a node's entity panel" style={{ width: "50%" }}/>
@@ -48,7 +58,11 @@ In cases where retention maintains visibility into an already resolved finding, 
 </Note>
 ### Active Directory recycle bin
 
-BHE's data retention period starts once an object has been permanently deleted from Active Directory, that is, after the object has left retention in the AD recycle bin. By default, the AD recycle bin has a retention (tombstone lifetime) of 180 days; thus, the default total retention for nodes will be 180 days + 7 days = 187 days.
+BloodHound Enterprise's data retention period starts once an object has been permanently deleted from Active Directory, after it leaves the AD recycle bin.
+
+The default recycle bin retention (tombstone lifetime) is 180 days, followed by BloodHound Enterprise's default 7-day general data TTL. This gives a default total of 187 days when no later collection sees the object or a reference to it.
+
+A collected reference, such as the object's SID in an access control entry, updates **Last Seen by BloodHound** and can extend how long the node remains in BloodHound Enterprise.
 
 Check if the AD recycle bin has been enabled for the forest:
 ```powershell
