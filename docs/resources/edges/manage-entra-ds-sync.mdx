@@ -9,14 +9,14 @@ description: A qualified managed-domain manager can broaden synchronization and 
   alt="Applies to BloodHound Enterprise and CE"
 />
 
-BloodHound emits `ManageEntraDSSync` from each principal with [AZManageEntraDS](/resources/edges/az-manage-entra-ds) to a correlated [AZEntraDS](/resources/nodes/az-entra-ds). The destination is the RID 513 Domain Users group in the Domain identified by [EntraDSFor](/resources/edges/entra-ds-for).
+BloodHound derives `ManageEntraDSSync` when an Entra user has [AZManageEntraDS](/resources/edges/az-manage-entra-ds) on a correlated [AZEntraDS](/resources/nodes/az-entra-ds) resource and meets the synchronization prerequisites. The edge goes directly from that principal to the Domain Users group contained in the Entra DS domain identified through [EntraDSFor](/resources/edges/entra-ds-for).
 
 The relationship is independent of current `filteredSync` and `syncScope` values because the source can change both settings. BloodHound does not emit an unconditional attack edge from the `AZEntraDS` resource.
 
 ## Composition
 
 ```text
-AZBase -AZManageEntraDS-> AZEntraDS -EntraDSFor-> Domain -Contains*1..-> Domain Users
+AZUser -AZManageEntraDS-> AZEntraDS -EntraDSFor-> Domain -Contains*1..-> Domain Users
 ```
 
 BloodHound requires the AD containment path. Domain Users is selected by the correlated domain SID and RID 513, and the relationship is emitted only when the group is reachable from the correlated Domain through `Contains`.
@@ -36,7 +36,7 @@ Managed-domain updates are recorded in the Azure Activity Log and can trigger a 
 
 ## Edge Schema
 
-Source: [AZUser](/resources/nodes/az-user), [AZGroup](/resources/nodes/az-group), or [AZServicePrincipal](/resources/nodes/az-service-principal)<br />
+Source: [AZUser](/resources/nodes/az-user)<br />
 Destination: [Group](/resources/nodes/group)<br />
 Traversable: **Yes**
 

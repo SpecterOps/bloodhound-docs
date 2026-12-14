@@ -10,11 +10,7 @@ import NodePropertiesTableGuide from '/snippets/resources/node-properties-table-
 
 An `AZEntraDS` node represents a `Microsoft.AAD/domainServices` Azure Resource Manager resource. Microsoft Entra Domain Services (Entra DS) provides managed domain controllers and synchronizes selected identities and credential material from Microsoft Entra ID into the managed domain.
 
-AzureHound collects this node as part of the `az-rm` collection scope. The collector requires `Microsoft.AAD/domainServices/read`. Collecting direct role assignments against the resource additionally requires `Microsoft.Authorization/roleAssignments/read`.
-
-<Note>
-AzureHound does not collect the Secure LDAP public certificate, certificate expiration, or certificate thumbprint from this resource.
-</Note>
+OpenHound Azure collects this node from Azure Resource Manager. The collector requires `Microsoft.AAD/domainServices/read`. Collecting direct role assignments against the resource additionally requires `Microsoft.Authorization/roleAssignments/read`.
 
 ## Node properties
 
@@ -58,7 +54,7 @@ BloodHound normalizes the ARM `Enabled` and `Disabled` values listed below to bo
 
 ## Relationships
 
-AzureHound and BloodHound create the following containment relationship:
+BloodHound uses the following containment edge:
 
 ```cypher
 (:AZResourceGroup)-[:AZContains]->(:AZEntraDS)
@@ -81,9 +77,7 @@ BloodHound post-processing creates a traversable [`AZManageEntraDS`](/resources/
 (:AZUser|AZGroup|AZServicePrincipal)-[:AZManageEntraDS]->(:AZEntraDS)
 ```
 
-BloodHound corroborates the resource's normalized `domainName` with the tenant's synchronized `AAD DC Administrators` group and the AD domain SID. It then creates a non-traversable [`EntraDSFor`](/resources/edges/entra-ds-for) relationship from the resource to the AD domain. If that domain has a `Domain Users` group with RID 513, BloodHound emits [`ManageEntraDSSync`](/resources/edges/manage-entra-ds-sync) from every qualified principal to that group. This edge is independent of the resource's current `syncscope` and `filteredsyncenabled` properties.
-
-When `syncscope` is `All` and `filteredsyncenabled` is `true`, BloodHound separately emits [`ManageEntraDSSyncFilter`](/resources/edges/manage-entra-ds-sync-filter) from the tenant-local Entra DS Domain Controller Services service principal to the same `Domain Users` group.
+BloodHound compares the resource's normalized `domainName` with the tenant's synchronized `AAD DC Administrators` group and the AD domain SID. It then creates a non-traversable [`EntraDSFor`](/resources/edges/entra-ds-for) relationship from the resource to the AD domain.
 
 ## References
 
