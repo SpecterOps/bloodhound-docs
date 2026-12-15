@@ -68,10 +68,10 @@ export const traversableADEdges = [
 ];
 
 export const traversableAzureEdges = [
-  { name: "AddEntraDSGroupMember", href: "/resources/edges/add-entra-ds-group-member" },
-  { name: "AZManageEntraDS", href: "/resources/edges/az-manage-entra-ds" },
-  { name: "ManageEntraDSSync", href: "/resources/edges/manage-entra-ds-sync" },
-  { name: "SyncedToEntraDSUser", href: "/resources/edges/synced-to-entra-ds-user" },
+  { name: "AddEntraDSGroupMember", href: "/resources/edges/add-entra-ds-group-member", enterpriseBeta: true },
+  { name: "AZManageEntraDS", href: "/resources/edges/az-manage-entra-ds", enterpriseBeta: true },
+  { name: "ManageEntraDSSync", href: "/resources/edges/manage-entra-ds-sync", enterpriseBeta: true },
+  { name: "SyncedToEntraDSUser", href: "/resources/edges/synced-to-entra-ds-user", enterpriseBeta: true },
   { name: "AZAddMembers", href: "/resources/edges/az-add-members" },
   { name: "AZAddOwner", href: "/resources/edges/az-add-owner" },
   { name: "AZAddSecret", href: "/resources/edges/az-add-secret" },
@@ -138,10 +138,10 @@ export const nonTraversableADEdges = [
 ];
 
 export const nonTraversableAzureEdges = [
-  { name: "AZEntraDSContributor", href: "/resources/edges/az-entra-ds-contributor" },
-  { name: "EntraDSFor", href: "/resources/edges/entra-ds-for" },
-  { name: "ManageEntraDSSyncFilter", href: "/resources/edges/manage-entra-ds-sync-filter" },
-  { name: "SyncedToEntraDSGroup", href: "/resources/edges/synced-to-entra-ds-group" },
+  { name: "AZEntraDSContributor", href: "/resources/edges/az-entra-ds-contributor", enterpriseBeta: true },
+  { name: "EntraDSFor", href: "/resources/edges/entra-ds-for", enterpriseBeta: true },
+  { name: "ManageEntraDSSyncFilter", href: "/resources/edges/manage-entra-ds-sync-filter", enterpriseBeta: true },
+  { name: "SyncedToEntraDSGroup", href: "/resources/edges/synced-to-entra-ds-group", enterpriseBeta: true },
   { name: "AZMGApplication_ReadWrite_All", href: "/resources/edges/az-mg-application-readwrite-all" },
   { name: "AZMGAppRoleAssignment_ReadWrite_All", href: "/resources/edges/az-mg-app-role-assignment-readwrite-all" },
   { name: "AZMGDirectory_ReadWrite_All", href: "/resources/edges/az-mg-directory-readwrite-all" },
@@ -165,6 +165,7 @@ export const EdgeTypeTable = ({ edges, label, columns = 3 }) => {
             {row.map((edge) => (
               <td key={edge.href}>
                 <a href={edge.href}>{edge.name}</a>
+                {edge.enterpriseBeta && " (Enterprise beta)"}
               </td>
             ))}
           </tr>
