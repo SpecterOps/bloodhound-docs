@@ -11,7 +11,7 @@ import EntraDomainServicesBetaNote from '/snippets/hounds/openhound-entra-domain
 
 This edge requires [Entra DS post-processing](/resources/nodes/az-entra-ds#enable-entra-ds-post-processing).
 
-BloodHound derives `ManageEntraDSSync` when an Entra user has [AZManageEntraDS](/resources/edges/az-manage-entra-ds) on a correlated [AZEntraDS](/resources/nodes/az-entra-ds) resource and the collected data shows a sign-in identity issued by the Entra tenant hosting the managed domain. The edge goes directly from the user to the Domain Users group in the domain identified by [EntraDSFor](/resources/edges/entra-ds-for).
+BloodHound derives `ManageEntraDSSync` when an Entra user has [AZManageEntraDS](/resources/edges/az-manage-entra-ds) on a correlated [AZEntraDS](/resources/nodes/az-entra-ds) resource and the collected data shows a sign-in identity issued by the Entra tenant hosting the managed domain. The edge goes directly from the user to the Domain Users group in the domain identified by [EntraDSFor](/resources/edges/az-entra-ds-for).
 
 The relationship is independent of current `filteredSync` and `syncScope` values because the source can change both settings. BloodHound does not emit an unconditional attack edge from the `AZEntraDS` resource.
 
@@ -29,7 +29,7 @@ BloodHound requires the AD containment path. Domain Users is selected by the cor
 
 ### Procedure
 
-1. Read the Microsoft Entra Domain Services (Entra DS) managed domain's current synchronization settings. If the controlled user originated on-premises and `syncScope=CloudOnly`, first change `syncScope` to `All` using the ARM `PUT` workflow described by the [AZManageEntraDS](/resources/edges/az-manage-entra-ds) edge. If `filteredSync=Enabled`, then add an Entra security group containing the controlled user as a direct member to the filter, as described by the [ManageEntraDSSyncFilter](/resources/edges/manage-entra-ds-sync-filter) edge.
+1. Read the Microsoft Entra Domain Services (Entra DS) managed domain's current synchronization settings. If the controlled user originated on-premises and `syncScope=CloudOnly`, first change `syncScope` to `All` using the ARM `PUT` workflow described by the [AZManageEntraDS](/resources/edges/az-manage-entra-ds) edge. If `filteredSync=Enabled`, then add an Entra security group containing the controlled user as a direct member to the filter, as described by the [ManageEntraDSSyncFilter](/resources/edges/az-manage-entra-ds-sync-filter) edge.
 2. Wait for the controlled user to synchronize to Entra DS. Poll for its Entra object ID in `msDS-aadObjectId`, or use repeated non-destructive authentication attempts when LDAP inspection is unavailable.
 
 Synchronization changes can trigger a full resynchronization and disrupt operations; change only the boundary needed to make the controlled user eligible.
