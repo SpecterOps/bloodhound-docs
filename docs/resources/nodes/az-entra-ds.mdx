@@ -13,7 +13,14 @@ import NodePropertiesTableGuide from '/snippets/resources/node-properties-table-
 
 An `AZEntraDS` node represents a `Microsoft.AAD/domainServices` Azure Resource Manager resource. Microsoft Entra Domain Services (Entra DS) provides managed domain controllers and synchronizes selected identities and credential material from Microsoft Entra ID into the managed domain.
 
-OpenHound Azure collects this node from Azure Resource Manager. The collector requires `Microsoft.AAD/domainServices/read`. Collecting direct role assignments against the resource additionally requires `Microsoft.Authorization/roleAssignments/read`.
+## Collection
+
+Use OpenHound Azure to collect both Entra ID and Azure Resource Manager (ARM) data for the tenant. For ARM, the collector needs these read actions in addition to its standard discovery permissions:
+
+- `Microsoft.AAD/domainServices/read` on subscriptions that contain managed domains.
+- `Microsoft.Authorization/roleAssignments/read` at the managed-domain resource and its parent scopes to collect direct and inherited assignments.
+
+Use [SharpHound AD Structure collection](/collect-data/sharphound-data-permissions#microsoft-entra-domain-services) for the corresponding Active Directory domain, users, and groups.
 
 ## Node properties
 
@@ -55,7 +62,7 @@ BloodHound normalizes the ARM `Enabled` and `Disabled` values listed below to bo
 | Secure LDAP Enabled | `ldapsenabled` | `properties.ldapsSettings.ldaps` | Whether Secure LDAP is enabled. |
 | Secure LDAP External Access Enabled | `ldapsexternalaccessenabled` | `properties.ldapsSettings.externalAccess` | Whether Secure LDAP access over the public internet is enabled. |
 
-## Relationships
+## Edges
 
 BloodHound uses the following containment edge:
 
@@ -63,16 +70,17 @@ BloodHound uses the following containment edge:
 (:AZResourceGroup)-[:AZContains]->(:AZEntraDS)
 ```
 
-BloodHound also creates direct Azure RBAC relationships to the node for supported role assignments whose scope exactly matches the domain service resource:
+OpenHound Azure emits the following edges to the node for supported role assignments scoped directly to the managed-domain resource:
 
-| Azure role | BloodHound relationship |
+| Azure role | BloodHound edge |
 | --- | --- |
 | Owner | [`AZOwner`](/resources/edges/az-owner) |
 | User Access Administrator | [`AZUserAccessAdministrator`](/resources/edges/az-user-access-administrator) |
+| Role Based Access Control Administrator | `AZRBACAdministrator` |
 | Contributor | [`AZContributor`](/resources/edges/az-contributor) |
 | Domain Services Contributor | [`AZEntraDSContributor`](/resources/edges/az-entra-ds-contributor) |
 
-As with other Contributor relationships, inherited general Azure roles are not duplicated as direct edges to every descendant resource. Assignments collected on a management group, subscription, or resource group reach `AZEntraDS` through [`AZContains`](/resources/edges/az-contains) paths. Domain Services Contributor is currently collected only when assigned directly to the managed-domain resource, so parent-scoped assignments of that service-specific role are not represented. The raw `AZContributor` and `AZEntraDSContributor` relationships are not sufficient by themselves to prove control of Entra DS synchronization or security settings.
+General Azure role assignments on a management group, subscription, or resource group reach the managed domain through [`AZContains`](/resources/edges/az-contains) edges. OpenHound Azure also emits [`AZEntraDSContributor`](/resources/edges/az-entra-ds-contributor) to the managed domain when Domain Services Contributor is inherited from one of those scopes. Managed-domain configuration control also requires the Entra ID roles described below.
 
 BloodHound post-processing creates a traversable [`AZManageEntraDS`](/resources/edges/az-manage-entra-ds) relationship only when one effective principal has Contributor or Domain Services Contributor over this resource and also has both Application Administrator and Groups Administrator in Entra ID:
 
