@@ -5,15 +5,15 @@ description: Configure the OpenHound AWS collector to gather data from your AWS 
 
 import CollectionStrategy from '/snippets/hounds/aws-collection-strategy.mdx';
 
-<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise"/>
 
-This page covers configuring the OpenHound AWS collector for an AWS account or organization. Use this page to choose a collection strategy and configure credentials in `secrets.toml`, tuning in `config.toml`, or either through environment variables. The [configuration reference](#configuration-reference) lists all AWS collector options and links to the shared OpenHound settings. If a run fails, use [Troubleshoot a failed run](#troubleshoot-a-failed-run) to identify the failed operation and setting.
+This page documents the BloodHound Enterprise workflow for configuring the OpenHound AWS collector for an AWS account or organization. Use this page to choose a collection strategy and configure credentials in `secrets.toml`, tuning in `config.toml`, or either through environment variables. The [configuration reference](#configuration-reference) lists all AWS collector options and links to the shared OpenHound settings. If a run fails, use [Troubleshoot a failed run](#troubleshoot-a-failed-run) to identify the failed operation and setting. Community Edition readers can use the collector for local file conversion, but this page does not document a Community Edition collection workflow.
 
 ## Prerequisites
 
 Before you configure the AWS collector, ensure that the following prerequisites are met:
 
-- [Collector client](/collect-data/enterprise-collection/create-collector) created in BloodHound Enterprise.
+- **BloodHound Enterprise only:** [Collector client](/collect-data/enterprise-collection/create-collector) created in BloodHound Enterprise.
 - AWS collector permissions [configured](/openhound/collectors/aws/configure-permissions) for the target AWS account or organization.
 
 ## Configure OpenHound
@@ -433,7 +433,7 @@ These DLT files are separate from AWS's shared-config and shared-credentials fil
 | [AWS credentials](#aws-credential-options) | `secrets.toml`: `[sources.source.aws.credentials]` | File selection, organization survey, and authentication |
 | [AWS SDK](#aws-sdk-options) | `config.toml`: `[sources.source.aws]` | Connection pool, timeouts, and retries |
 | [S3](#configure-s3-collection) | `config.toml`: `[sources.source.aws.bucket_policy]` | Bucket collection and object inventory rules |
-| [Enterprise destination](/openhound/configuration#enterprise-destination-options) | Both files: `[destination.bloodhoundenterprise]` | Tenant URL, collector name, and API token pair |
+| **BloodHound Enterprise only:** [Enterprise destination](/openhound/configuration#enterprise-destination-options) | Both files: `[destination.bloodhoundenterprise]` | Tenant URL, collector name, and API token pair |
 | [Shared runtime](/openhound/configuration#runtime-settings) | `config.toml`: `[runtime]` | Logging and framework HTTP settings |
 | [Data writer](/openhound/configuration#data-writing-parameters) | `config.toml`: `[data_writer]` | Memory buffers, file sizes, and compression |
 | [Extract](/openhound/configuration#extract-parameters), [normalize](/openhound/configuration#normalize-parameters), [load](/openhound/configuration#load-parameters) | `config.toml`: `[extract]`, `[normalize]`, `[load]` | Phase concurrency and cleanup |
@@ -500,9 +500,9 @@ All keys below are optional and belong to `[sources.source.aws]` in `config.toml
   </Tab>
 </Tabs>
 
-## Configuration examples
+## Configuration examples for BloodHound Enterprise
 
-The following examples show supported combined `secrets.toml` configurations. For the preferred split, keep credentials and API tokens in `secrets.toml`, and move the tenant URL and S3 settings to the same section paths in `config.toml`. Replace placeholder values with your own; `max_objects` values here are examples, not defaults.
+The following Enterprise-only examples configure ingestion to BloodHound Enterprise. For the preferred split, keep credentials and API tokens in `secrets.toml`, and move the tenant URL and S3 settings to the same section paths in `config.toml`. Replace placeholder values with your own; `max_objects` values here are examples, not defaults.
 
 ### Single-account collection without buckets
 
@@ -813,8 +813,8 @@ Required settings use typed DLT configuration resolution. A missing-setting mess
 | `aws_config_file conflicts with survey settings` | Remove the survey settings when using a finished AWS config. Use `source_config_file` to supply the survey's source profiles instead. |
 | `must not be blank`, `must be a nonblank string`, or `Invalid configuration` | Remove unused optional settings instead of setting them to empty strings. Supply the declared type for values you keep. Use a quoted 12-digit management account ID and a valid IAM role name or path. |
 | Invalid connection or object limit | Set positive integers for `max_pool_connections`, `connect_timeout`, and `read_timeout`. Set nonnegative integers for `max_attempts` and `bucket_policy.max_objects`; `max_objects = 0` skips object inventory. |
-| Missing `destination.bloodhoundenterprise` setting | Enterprise ingestion requires nonblank `url`, `token_id`, and `token_key`. Scheduler startup additionally requires `collector_name`. These destination credentials are not required for local file conversion. |
-| Invalid `destination.bloodhoundenterprise.url` | Supply an HTTP(S) server URL with a hostname and a valid port if specified. Remove embedded credentials, query parameters, and fragments. |
+| Missing `destination.bloodhoundenterprise` setting | **BloodHound Enterprise ingestion only:** requires nonblank `url`, `token_id`, and `token_key`. Enterprise scheduler startup additionally requires `collector_name`. These destination credentials are not required for local file conversion. |
+| Invalid `destination.bloodhoundenterprise.url` | **BloodHound Enterprise ingestion only:** supply an HTTP(S) server URL with a hostname and a valid port if specified. Remove embedded credentials, query parameters, and fragments. |
 | Removed AWS credential settings | Follow [Upgrade from earlier versions](#upgrade-from-earlier-versions), including environment overrides that still use removed keys. |
 
 For example, `destination.bloodhoundenterprise.token_id` maps to `DESTINATION__BLOODHOUNDENTERPRISE__TOKEN_ID`. Keep tokens in `secrets.toml` or the deployment's secret environment. AWS authentication can use SDK profiles or the runtime provider chain; explicit static AWS keys and a role ARN are not universally required.
@@ -897,9 +897,9 @@ Review this section to identify affected operations and accounts, check the [col
 
 The account summary separates `complete`, `partial`, and `skipped` accounts. A regional failure affects its account, not every authenticated account; use the failed-call entries to locate the affected region and resource. For a completed run, `collected` lists authenticated accounts, including partial ones. For an unable-to-collect run, `collected`, `complete`, and `partial` are empty; this does not erase earlier failed-call diagnostics. Review the final failed-call section as well as node properties: an empty graph result does not prove that no resources exist or that collection was complete.
 
-## Deployment examples
+## Deployment examples for BloodHound Enterprise
 
-Before continuing, ensure that a valid `secrets.toml` file is available and contains the BloodHound Enterprise credentials, the AWS credential settings for your collection strategy, and optionally bucket collection policies. If `collector_profile_name` is omitted, the organization survey uses the AWS identity available to the collector's runtime.
+These deployment steps are for BloodHound Enterprise ingestion. They require the Enterprise collector client and destination credentials, plus the Enterprise collector name shown in the examples. Before continuing, ensure that a valid `secrets.toml` file is available and contains the BloodHound Enterprise credentials, the AWS credential settings for your collection strategy, and optionally bucket collection policies. If `collector_profile_name` is omitted, the organization survey uses the AWS identity available to the collector's runtime.
 
 <Note>
   The Compose examples assume that the secrets file is stored in the user's home directory at `~/.dlt/secrets.toml`. The Compose template mounts your AWS config and credentials files at `/app/.aws/config` and `/app/.aws/credentials`: set `collector_profile_name` to a profile in that config, or set `aws_config_file = "/app/.aws/config"` to collect from it directly.
@@ -972,7 +972,7 @@ The `openhound-aws` container image is publicly available from GitHub Container 
   </Step>
 </Steps>
 
-### Kubernetes
+### Kubernetes deployment (BloodHound Enterprise)
 
 You can deploy the AWS collector with the example [OpenHound Helm chart](https://github.com/SpecterOps/OpenHound/tree/main/deployments/helm/openhound). This example uses the public `ghcr.io/specterops/openhound-aws` image and assumes that the Kubernetes namespace is `openhound`. No registry pull secret is required.
 
@@ -1006,7 +1006,7 @@ Before you install the chart, create the following resources in the same namespa
     max_objects = 0
     ```
 
-    Create the ConfigMap and the Secret that contains the AWS collector and BloodHound Enterprise settings:
+    Create the ConfigMap and the Secret that contains the AWS collector settings and Enterprise-only BloodHound destination credentials:
 
     ```bash
     kubectl create configmap openhound-aws-config \
