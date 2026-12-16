@@ -72,13 +72,13 @@ If collectors operate in separate network segments or separate DNS zones, the sa
 
 ## Network/firewall
 
-BloodHound Enterprise requires two inbound ports and (for online installations) outbound HTTPS access to the packaging service.
+BloodHound Enterprise requires two inbound ports and outbound HTTPS access to the packaging service for online installations. If you configure Integrated Windows Authentication (IWA) for SharpHound Enterprise, the server also needs outbound HTTPS access to the ADFS host.
 
 <Note>
   No inbound internet access is required and BloodHound Enterprise does not need to be reachable from the internet.
 </Note>
 
-Open the following ports. For air-gapped environments, skip the outbound rules entirely.
+Open the following ports. In air-gapped environments, skip the packaging-service rule. Keep the ADFS rule if you use IWA and the BloodHound Enterprise server can reach ADFS on your internal network.
 
 ### Inbound
 
@@ -91,16 +91,17 @@ The inbound ports to the BloodHound Enterprise server are:
 
 ### Outbound
 
-The outbound destinations from the BloodHound Enterprise server (online install only) are:
+The outbound destinations from the BloodHound Enterprise server are:
 
 | Destination | Port | Purpose |
 | --- | --- | --- |
-| `replicated.app`<br/>`proxy.replicated.com`<br/>`registry.replicated.com` | 443 | Installer, updates, image registry, license validation |
+| `replicated.app`<br/>`proxy.replicated.com`<br/>`registry.replicated.com` | 443 | Installer, updates, image registry, and license validation (online installations only) |
+| ADFS host configured as the SharpHound IWA issuer | 443 | Retrieve issuer discovery metadata when saving an IWA client and validate IWA tokens (IWA only) |
 
 <Note>
   **Recommendation**
   
-  Use the online installation model whenever possible. If the BloodHound Enterprise server can reach the listed destinations on port 443, installation and future updates remain automated.
+  Use the online installation model whenever possible. If the BloodHound Enterprise server can reach the packaging-service destinations on port 443, installation and future updates remain automated.
   
   In air-gapped environments, skip the outbound rules but expect every update to be a manual download, transfer, and apply cycle.
 </Note>
