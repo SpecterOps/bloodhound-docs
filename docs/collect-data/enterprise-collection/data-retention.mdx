@@ -37,7 +37,9 @@ When reconciliation and the base retention policy are enabled, BloodHound Enterp
 * Session Data, i.e. [HasSession](/resources/edges/has-session) edges: 3 days
 * General Data, i.e. objects/nodes and relationships/edges, excluding HasSession edges: 7 days
 
-The reconciliation setting must be enabled for ingest reconciliation and age-out pruning to run, and the base retention policy must also be enabled for age-out pruning. When the base retention policy is disabled, BloodHound Enterprise ignores extension policies and graph data remains until ingest reconciliation removes it.
+The reconciliation setting must be enabled for ingest reconciliation and age-out pruning to run, and the base retention policy must also be enabled for age-out pruning.
+
+When the base retention policy is disabled, BloodHound Enterprise ignores extension policies. Ingest reconciliation can still remove AD and Azure data that is no longer present in a collection. OpenGraph data has no ingest reconciliation, so it remains until age-out pruning resumes after you re-enable the base retention policy.
 
 When both settings are enabled, expired data is removed during the next pruning pass, which runs at startup and every 24 hours. Tier Zero tags on deleted nodes remain, and the Group Management page shows the deleted node as an object ID.
 
@@ -47,7 +49,7 @@ Administrators can change data retention periods on the **Administration** > **B
   <img src="/assets/image-57.png" alt=""/>
 </Frame>
 
-BloodHound Enterprise does not treat missing data in a single collection as proof that an object or edge no longer exists. For example, a collection may miss a user because of an operational issue or because it is scoped to another domain. When reconciliation and the base retention policy are enabled, data that ingest reconciliation does not remove remains until its last-seen timestamp exceeds the configured TTL.
+BloodHound Enterprise does not treat missing data in a single collection as proof that an object or edge no longer exists. For example, a collection may miss a user because of an operational issue or because it is scoped to another domain. When reconciliation and the base retention policy are enabled, data remains until its last-seen timestamp exceeds the configured TTL.
 
 For objects, the timestamp is updated when a collection includes the object or a reference to it. For example, if an object is deleted but its SID remains in an access control entry (ACE) on another object, the reference updates the timestamp. The deleted object can therefore remain visible longer than the configured TTL measured from when the object itself was last collected.
 
@@ -69,9 +71,9 @@ After that period, the object becomes recycled and `tombstoneLifetime` controls 
 
 BloodHound Enterprise retention is based on when BloodHound last sees the object or a reference to it, not when Active Directory permanently deletes the recycled object.
 
-If both effective AD lifetimes are 180 days, Active Directory can retain the object for at least 360 days after deletion: 180 days as a recoverable deleted object, followed by 180 days as a recycled object. BloodHound Enterprise's general-data TTL applies from the last-seen timestamp and is separate from those AD lifetimes.
+If both effective AD lifetimes are 180 days, Active Directory can retain the object for at least 360 days after deletion: 180 days as a recoverable deleted object, followed by 180 days as a recycled object. This does not mean BloodHound Enterprise always retains the object for 360 days plus its general-data TTL. The TTL is independent and runs from BloodHound's last-seen timestamp, so it can expire much sooner if no collection sees the object or a reference after deletion.
 
-For example, if a collection sees the object or a reference near the end of that AD period, the configured TTL applies from that later sighting. When reconciliation and the base retention policy are enabled, age-out pruning runs every 24 hours, so removal can occur up to a day after the TTL expires.
+For example, with a 7-day TTL, the object can age out after 7 days from its last sighting, even while Active Directory still retains it. If a collection sees the object or a reference near the end of the 360-day AD period, that sighting updates the timestamp and the 7-day TTL starts from then. When reconciliation and the base retention policy are enabled, age-out pruning runs every 24 hours, so removal can occur up to a day after the TTL expires.
 
 A collected reference, such as the object's SID in an access control entry, updates **Last Seen by BloodHound** and can extend how long the node remains in BloodHound Enterprise.
 
