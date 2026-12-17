@@ -4,9 +4,9 @@ title: Data Reconciliation and Retention
 
 <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only"/>
 
-Reconciliation keeps the graph current as BloodHound Enterprise ingests data and post-processes it. Age-out pruning removes data that has exceeded its retention period. Analysis is a separate job that rebuilds attack paths, updates findings, and generates posture metrics from the graph.
+Reconciliation keeps the graph current as BloodHound Enterprise ingests data and post-processes it. When reconciliation and the base retention policy are enabled, age-out pruning removes data that has exceeded its retention period. Analysis is a separate job that rebuilds attack paths, updates findings, and generates posture metrics from the graph.
 
-Age-out pruning runs separately from the data ingestion and analysis pipeline. BloodHound Enterprise runs it at startup and every 24 hours when reconciliation is enabled.
+Age-out pruning runs separately from the data ingestion and analysis pipeline. BloodHound Enterprise runs it at startup and every 24 hours when reconciliation and the base retention policy are enabled.
 
 <Note>
   For details about what analysis runs and what triggers it, see [Analysis Process](/analyze-data/findings/analysis).
@@ -15,12 +15,12 @@ Age-out pruning runs separately from the data ingestion and analysis pipeline. B
 | Data maintenance work | Trigger | What happens |
 | --- | --- | --- |
 | Ingest reconciliation | A new collection is ingested after an earlier collection | BloodHound Enterprise updates the graph to reflect changes in the new collection, such as removed group membership, role assignments, and access control list changes. |
-| Age-out pruning | At startup and every 24 hours, when reconciliation is enabled | BloodHound Enterprise removes stale data that exceeds its configured retention period, according to last-seen timestamps and retention policies. |
+| Age-out pruning | At startup and every 24 hours, when reconciliation and the base retention policy are enabled | BloodHound Enterprise removes stale data that exceeds its configured retention period, according to last-seen timestamps and retention policies. |
 | Analysis | Scheduled analysis or **Analyze Now** | BloodHound Enterprise rebuilds attack paths, updates findings, and generates posture metrics. Analysis does not trigger age-out pruning. |
 
 ## HasSession edge reconciliation
 
-[HasSession](/resources/edges/has-session) edges represent patterns of behavior rather than a session active at an exact moment. A later collection that no longer sees a session does not remove the edge. BloodHound Enterprise removes a HasSession edge when its configured session retention period expires during age-out pruning.
+[HasSession](/resources/edges/has-session) edges represent patterns of behavior rather than a session active at an exact moment. A later collection that no longer sees a session does not remove the edge. When reconciliation and the base retention policy are enabled, BloodHound Enterprise removes a HasSession edge when its configured session retention period expires during age-out pruning.
 
 If you need to refresh session data immediately, an administrator can delete **HasSession** edges from **Database Management** before recollecting session data instead of waiting for the retention window to expire.
 
@@ -32,12 +32,14 @@ If you need to refresh session data immediately, an administrator can delete **H
 
 ## Retention periods and last seen
 
-BloodHound Enterprise uses a time-to-live (TTL) to determine when data can be removed during age-out pruning. The default TTLs are:
+When reconciliation and the base retention policy are enabled, BloodHound Enterprise uses a time-to-live (TTL) to determine when data can be removed during age-out pruning. The default TTLs are:
 
 * Session Data, i.e. [HasSession](/resources/edges/has-session) edges: 3 days
 * General Data, i.e. objects/nodes and relationships/edges, excluding HasSession edges: 7 days
 
-The reconciliation setting must be enabled for ingest reconciliation and age-out pruning to run. Expired data is removed during the next pruning pass, which runs at startup and every 24 hours. Tier Zero tags on deleted nodes remain, and the Group Management page shows the deleted node as an object ID.
+The reconciliation setting must be enabled for ingest reconciliation and age-out pruning to run, and the base retention policy must also be enabled for age-out pruning. When the base retention policy is disabled, BloodHound Enterprise ignores extension policies and graph data remains until ingest reconciliation removes it.
+
+When both settings are enabled, expired data is removed during the next pruning pass, which runs at startup and every 24 hours. Tier Zero tags on deleted nodes remain, and the Group Management page shows the deleted node as an object ID.
 
 Data retention periods can be changed at ⚙️ > Administration > BloodHound Configuration:
 
@@ -45,7 +47,7 @@ Data retention periods can be changed at ⚙️ > Administration > BloodHound Co
   <img src="/assets/image-57.png" alt=""/>
 </Frame>
 
-BloodHound Enterprise does not treat missing data in a single collection as proof that an object or edge no longer exists. For example, a collection may miss a user because of an operational issue or because it is scoped to another domain. The data remains until its last-seen timestamp exceeds the configured TTL.
+BloodHound Enterprise does not treat missing data in a single collection as proof that an object or edge no longer exists. For example, a collection may miss a user because of an operational issue or because it is scoped to another domain. When reconciliation and the base retention policy are enabled, the data remains until its last-seen timestamp exceeds the configured TTL.
 
 For objects, the timestamp is updated when a collection includes the object or a reference to it. For example, if an object is deleted but its SID remains in an access control entry (ACE) on another object, the reference updates the timestamp. The deleted object can therefore remain visible longer than the configured TTL measured from when the object itself was last collected.
 
@@ -69,7 +71,7 @@ BloodHound Enterprise retention is based on when BloodHound last sees the object
 
 If both effective AD lifetimes are 180 days, Active Directory can retain the object for at least 360 days after deletion: 180 days as a recoverable deleted object, followed by 180 days as a recycled object. BloodHound Enterprise's general-data TTL applies from the last-seen timestamp and is separate from those AD lifetimes.
 
-For example, if a collection sees the object or a reference near the end of that AD period, the configured TTL applies from that later sighting. Age-out pruning runs every 24 hours, so removal can occur up to a day after the TTL expires.
+For example, if a collection sees the object or a reference near the end of that AD period, the configured TTL applies from that later sighting. When reconciliation and the base retention policy are enabled, age-out pruning runs every 24 hours, so removal can occur up to a day after the TTL expires.
 
 A collected reference, such as the object's SID in an access control entry, updates **Last Seen by BloodHound** and can extend how long the node remains in BloodHound Enterprise.
 
