@@ -27,6 +27,8 @@ The data pipeline runs on a repeating loop. On each loop iteration, the pipeline
 
 When the pipeline reaches the Analyze stage, it uses the decision tree below to determine whether analysis runs and which steps it performs.
 
+Age-out pruning is separate from these pipeline stages. When reconciliation is enabled, BloodHound Enterprise runs a pruning pass at startup and every 24 hours; it does not wait for an analysis run. See [Data Reconciliation and Retention](/collect-data/enterprise-collection/data-retention) for the age-out rules.
+
 ```mermaid
 flowchart TD
     A([Datapipe reaches<br/>the Analyze stage]) --> B{Scheduled analysis enabled<br/>and schedule time reached?}
@@ -74,7 +76,7 @@ If none of these apply, the pipeline skips analysis for that iteration and moves
 ### Trigger behavior
 
 - **Scheduling takes priority:** When scheduled analysis is due, BloodHound runs a full analysis and does not evaluate pending requests or waiting jobs during that Analyze phase.
-- **Data deletion requests analysis:** When collected graph data is purged, BloodHound automatically requests a full analysis so the graph is reconciled during the next Analyze phase.
+- **Data deletion requests analysis:** When collected graph data is purged, BloodHound automatically requests a full analysis to refresh attack paths, findings, and posture against the updated graph. This request is separate from retention-based age-out cleanup. See [Data Reconciliation and Retention](/collect-data/enterprise-collection/data-retention) for how reconciliation and retention work.
 - **Waiting jobs require full analysis:** When ingest or client collection jobs are waiting for analysis, BloodHound runs the full analysis pipeline and updates the associated jobs after analysis completes.
 - **Invalid schedules do not run:** If scheduled analysis is enabled but its recurrence rule is empty or invalid, scheduled analysis does not run until the schedule is corrected.
 

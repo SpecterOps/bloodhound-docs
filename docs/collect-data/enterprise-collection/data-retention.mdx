@@ -4,61 +4,125 @@ title: Data Reconciliation and Retention
 
 <img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only"/>
 
-## Data reconciliation
+Reconciliation keeps the graph current as BloodHound Enterprise ingests data and post-processes it. When reconciliation and the base retention policy are enabled, age-out pruning removes data that has exceeded its retention period. Analysis is a separate job that rebuilds attack paths, updates findings, and generates posture metrics from the graph.
 
-BloodHound Enterprise (BHE) will perform data reconciliation. That is, BHE will automatically update changes identified during subsequent data collections, such as the removal of group membership, role assignments, access control list changes, etc.
+Age-out pruning runs separately from the data ingestion and analysis pipeline. BloodHound Enterprise runs it at startup and every 24 hours when reconciliation and the base retention policy are enabled.
 
-### HasSession edge reconciliation
+<Note>
+  For details about what analysis runs and what triggers it, see [Analysis Process](/analyze-data/findings/analysis).
+</Note>
 
-[HasSession](/resources/edges/has-session) edges are generated to indicate patterns of behavior rather than session active at any exact moment. For this reason, HasSession edges are only reconciled based on their retention/time-to-live expiring, rather than reconciling upon follow-on collections no longer seeing the active session.
+| Data maintenance work | Trigger | What happens |
+| --- | --- | --- |
+| Ingest reconciliation | A new collection is ingested after an earlier collection | BloodHound Enterprise updates the graph to reflect changes in the new collection, such as removed group membership, role assignments, and access control list changes. |
+| Age-out pruning | At startup and every 24 hours, when reconciliation and the base retention policy are enabled | BloodHound Enterprise removes stale data that exceeds its configured retention period, according to last-seen timestamps and retention policies. |
+| Analysis | Scheduled analysis or **Analyze Now** | BloodHound Enterprise rebuilds attack paths, updates findings, and generates posture metrics. Analysis does not trigger age-out pruning. |
+
+## HasSession edge reconciliation
+
+[HasSession](/resources/edges/has-session) edges represent patterns of behavior rather than a session active at an exact moment. A later collection that no longer sees a session does not remove the edge. When reconciliation and the base retention policy are enabled, BloodHound Enterprise removes a HasSession edge when its configured session retention period expires during age-out pruning.
 
 If you need to refresh session data immediately, an administrator can delete **HasSession** edges from **Database Management** before recollecting session data instead of waiting for the retention window to expire.
 
 <Note>
-  Manual **HasSession** edge deletion is generally only necessary in BloodHound Community. In BloodHound Enterprise, **HasSession** edges reconcile automatically based on the configured retention period. Delete them manually only when you need to refresh session data immediately instead of waiting for that retention window to expire.
+  Manual **HasSession** edge deletion is generally only necessary in BloodHound Community. In BloodHound Enterprise, **HasSession** edges reconcile automatically based on the configured retention period.
+
+  Delete them manually only when you need to refresh session data immediately instead of waiting for that retention window to expire.
 </Note>
 
-## Data retention
+## Retention periods and last seen
 
-BloodHound Enterprise (BHE) implements data retention, i.e., a time-to-live where data that has not been collected and ingested for a certain period will get deleted from BHE. This retention period is configurable and is by default:
+When reconciliation and the base retention policy are enabled, BloodHound Enterprise uses a time-to-live (TTL) to determine when data can be removed during age-out pruning. The default TTLs are:
 
 * Session Data, i.e. [HasSession](/resources/edges/has-session) edges: 3 days
 * General Data, i.e. objects/nodes and relationships/edges, excluding HasSession edges: 7 days
 
-Tier Zero tags on deleted nodes will remain, and the Group Management page will show the deleted node as an object ID.
+The reconciliation setting must be enabled for ingest reconciliation and age-out pruning to run, and the base retention policy must also be enabled for age-out pruning.
 
-Data retention periods can be changed at ⚙️ > Administration > BloodHound Configuration:
+When the base retention policy is disabled, BloodHound Enterprise ignores extension policies. Ingest reconciliation can still remove AD and Azure data that is no longer present in a collection. OpenGraph data has no ingest reconciliation, so it remains until age-out pruning resumes after you re-enable the base retention policy.
+
+When both settings are enabled, expired data is removed during the next pruning pass, which runs at startup and every 24 hours. Tier Zero tags on deleted nodes remain, and the Group Management page shows the deleted node as an object ID.
+
+Administrators can change data retention periods on the **Administration** > **BloodHound Configuration** page:
 
 <Frame>
   <img src="/assets/image-57.png" alt=""/>
 </Frame>
 
-Retention means BHE does not assume that lack of visibility during a single collection means that an object or edge no longer exists; it's possible that the most recent collection, for example, if BHE doesn't see a user object for some reason (operational issue, collection scoped to another domain, etc.).
+BloodHound Enterprise does not treat missing data in a single collection as proof that an object or edge no longer exists. For example, a collection may miss a user because of an operational issue or because it is scoped to another domain. When reconciliation and the base retention policy are enabled, data remains until its last-seen timestamp exceeds the configured TTL.
 
-On objects, this timestamp is updated for both visibility of the object itself and visibility to references of the object. For example, if an object is deleted, but the SID remains present in an ACE applied to some other remaining object, this timestamp will be updated, and the object will appear present in BHE.
+For objects, the timestamp is updated when a collection includes the object or a reference to it. For example, if an object is deleted but its SID remains in an access control entry (ACE) on another object, the reference updates the timestamp. The deleted object can therefore remain visible longer than the configured TTL measured from when the object itself was last collected.
 
-To implement this, BHE stores a timestamp on every data point, updated whenever a new collection includes the same data point. The timestamp on nodes can be seen as the "Last Seen by BloodHound" property in every node's entity panel on the **Explore** page.
+BloodHound Enterprise stores a timestamp on each data point and updates it when a new collection sees that data point. For nodes, view the timestamp in the **Last Seen by BloodHound** property in the node's entity panel on the **Explore** page.
 
 <Frame>
   <img src="/images/data_collectors/data-retention-last-seen.png" alt="Last Seen by BloodHound property in a node's entity panel" style={{ width: "50%" }}/>
 </Frame>
 
 <Note>
-In cases where retention maintains visibility into an already resolved finding, the "Accept" feature may be used to hide nodes/principals in the "Attack Paths" page, see [Accept attack path finding](/analyze-data/bloodhound-gui/accept-findings).
+  In cases where retention maintains visibility into an already resolved finding, the "Accept" feature may be used to hide nodes/principals in the "Attack Paths" page, see [Accept attack path finding](/analyze-data/bloodhound-gui/accept-findings).
 </Note>
+
 ### Active Directory recycle bin
 
-BHE's data retention period starts once an object has been permanently deleted from Active Directory, that is, after the object has left retention in the AD recycle bin. By default, the AD recycle bin has a retention (tombstone lifetime) of 180 days; thus, the default total retention for nodes will be 180 days + 7 days = 187 days.
+When Active Directory Recycle Bin is enabled, `msDS-DeletedObjectLifetime` controls how long a deleted object remains recoverable. If this attribute is not set, Active Directory uses the effective `tombstoneLifetime`.
+
+After that period, the object becomes recycled and `tombstoneLifetime` controls how long it remains before garbage collection. The values can differ. See Microsoft's [tombstone and deleted-object lifetime specification](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/1887de08-2a9e-4694-95e2-898cde411180).
+
+BloodHound Enterprise retention is based on when BloodHound last sees the object or a reference to it, not when Active Directory permanently deletes the recycled object.
+
+If both effective AD lifetimes are 180 days, Active Directory can retain the object for at least 360 days after deletion: 180 days as a recoverable deleted object, followed by 180 days as a recycled object. This does not mean BloodHound Enterprise always retains the object for 360 days plus its general-data TTL. The TTL is independent and runs from BloodHound's last-seen timestamp, so it can expire much sooner if no collection sees the object or a reference after deletion.
+
+For example, with a 7-day TTL, the object can age out after 7 days from its last sighting, even while Active Directory still retains it. If a collection sees the object or a reference near the end of the 360-day AD period, that sighting updates the timestamp and the 7-day TTL starts from then. When reconciliation and the base retention policy are enabled, age-out pruning runs every 24 hours, so removal can occur up to a day after the TTL expires.
+
+A collected reference, such as the object's SID in an access control entry, updates **Last Seen by BloodHound** and can extend how long the node remains in BloodHound Enterprise.
 
 Check if the AD recycle bin has been enabled for the forest:
+
 ```powershell
 # Returns 'True' if the AD recycle bin has been enabled
 [bool](Get-ADOptionalFeature -Identity 766ddcd8-acd0-445e-f3b9-a7f9b6744f2a | select -ExpandProperty EnabledScopes)
 ```
-Check the AD recycle bin's retention period (tombstone lifetime):
+
+Check the effective deleted-object lifetime and the recycled-object lifetime:
+
+Set `$WindowsServer2008OrEarlier` to `$true` when the applicable Active Directory behavior is Windows 2000 Server through Windows Server 2008. For Windows Server 2008 R2 and later, leave it `$false`.
 
 ```powershell
-# Returns the number of days the AD recycle bin retains deleted objects (tombstone lifetime)
+# Read both lifetime attributes from the forest's Directory Service object.
 $ForestConfigurationNC = (Get-ADRootDSE).configurationNamingContext
-Get-ADObject -Identity "CN=Directory Service,CN=Windows NT,CN=Services,$ForestConfigurationNC" -Partition $ForestConfigurationNC -Properties tombstoneLifetime | select tombstoneLifetime
+$DirectoryService = Get-ADObject -Identity "CN=Directory Service,CN=Windows NT,CN=Services,$ForestConfigurationNC" -Partition $ForestConfigurationNC -Properties 'msDS-DeletedObjectLifetime','tombstoneLifetime'
+
+# Select the version-specific behavior for tombstoneLifetime values below 2.
+$WindowsServer2008OrEarlier = $false
+
+# Normalize tombstoneLifetime first. An unset value defaults to 60 days.
+$TombstoneLifetime = $DirectoryService.tombstoneLifetime
+if ($null -eq $TombstoneLifetime) {
+    $TombstoneLifetime = 60
+} elseif ($TombstoneLifetime -lt 2) {
+    if ($WindowsServer2008OrEarlier) {
+        $TombstoneLifetime = 60
+    } else {
+        $TombstoneLifetime = 2
+    }
+}
+
+# Normalize msDS-DeletedObjectLifetime after tombstoneLifetime. If unset,
+# it inherits the effective tombstoneLifetime; values below 2 default to 2.
+$DeletedObjectLifetime = $DirectoryService.'msDS-DeletedObjectLifetime'
+if ($null -eq $DeletedObjectLifetime) {
+    $DeletedObjectLifetime = $TombstoneLifetime
+} elseif ($DeletedObjectLifetime -lt 2) {
+    $DeletedObjectLifetime = 2
+}
+
+[pscustomobject]@{
+    EffectiveDeletedObjectLifetimeDays = $DeletedObjectLifetime
+    RecycledObjectLifetimeDays = $TombstoneLifetime
+}
 ```
+
+If `tombstoneLifetime` is set below 2 days, its effective value depends on the Windows Server version: 60 days on Windows 2000 Server through Windows Server 2008, and 2 days on Windows Server 2008 R2 and later.
+
+The deleted-object lifetime defaults to the effective tombstone lifetime when unset, and values below 2 days default to 2 days. See Microsoft's [tombstone and deleted-object lifetime specification](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/1887de08-2a9e-4694-95e2-898cde411180).
