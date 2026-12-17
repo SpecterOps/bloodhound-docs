@@ -82,21 +82,35 @@ Check if the AD recycle bin has been enabled for the forest:
 
 Check the effective deleted-object lifetime and the recycled-object lifetime:
 
+Set `$WindowsServer2008OrEarlier` to `$true` when the applicable Active Directory behavior is Windows 2000 Server through Windows Server 2008. For Windows Server 2008 R2 and later, leave it `$false`.
+
 ```powershell
 # Read both lifetime attributes from the forest's Directory Service object.
 $ForestConfigurationNC = (Get-ADRootDSE).configurationNamingContext
 $DirectoryService = Get-ADObject -Identity "CN=Directory Service,CN=Windows NT,CN=Services,$ForestConfigurationNC" -Partition $ForestConfigurationNC -Properties 'msDS-DeletedObjectLifetime','tombstoneLifetime'
 
-# If tombstoneLifetime is unset, its effective default is 60 days.
+# Select the version-specific behavior for tombstoneLifetime values below 2.
+$WindowsServer2008OrEarlier = $false
+
+# Normalize tombstoneLifetime first. An unset value defaults to 60 days.
 $TombstoneLifetime = $DirectoryService.tombstoneLifetime
 if ($null -eq $TombstoneLifetime) {
     $TombstoneLifetime = 60
+} elseif ($TombstoneLifetime -lt 2) {
+    if ($WindowsServer2008OrEarlier) {
+        $TombstoneLifetime = 60
+    } else {
+        $TombstoneLifetime = 2
+    }
 }
 
-# If msDS-DeletedObjectLifetime is unset, it defaults to the effective tombstoneLifetime.
+# Normalize msDS-DeletedObjectLifetime after tombstoneLifetime. If unset,
+# it inherits the effective tombstoneLifetime; values below 2 default to 2.
 $DeletedObjectLifetime = $DirectoryService.'msDS-DeletedObjectLifetime'
 if ($null -eq $DeletedObjectLifetime) {
     $DeletedObjectLifetime = $TombstoneLifetime
+} elseif ($DeletedObjectLifetime -lt 2) {
+    $DeletedObjectLifetime = 2
 }
 
 [pscustomobject]@{
@@ -105,4 +119,6 @@ if ($null -eq $DeletedObjectLifetime) {
 }
 ```
 
-If `tombstoneLifetime` is set below 2 days, its effective value depends on the Windows Server version. See Microsoft's specification for details.
+If `tombstoneLifetime` is set below 2 days, its effective value depends on the Windows Server version: 60 days on Windows 2000 Server through Windows Server 2008, and 2 days on Windows Server 2008 R2 and later.
+
+The deleted-object lifetime defaults to the effective tombstone lifetime when unset, and values below 2 days default to 2 days. See Microsoft's [tombstone and deleted-object lifetime specification](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/1887de08-2a9e-4694-95e2-898cde411180).
