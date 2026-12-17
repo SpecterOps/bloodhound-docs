@@ -16,7 +16,9 @@ An example Helm chart is available in the [OpenHound GitHub repository](https://
 ## ConfigMap / Secret
 
 The chart requires a Kubernetes `ConfigMap` and `Secret` to be pre-created and referenced in `config.existingConfigMap`
-and `config.existingSecret`. The `ConfigMap` should contain the OpenHound configuration file with the non-sensitive DLT configuration parameters while the `Secret` should contain the secrets for authenticating with the target services and BloodHound Enterprise.
+and `config.existingSecret`.
+
+The `ConfigMap` should contain the OpenHound configuration file with the non-sensitive DLT configuration parameters while the `Secret` should contain the secrets for authenticating with the target services and BloodHound Enterprise.
 
 The contents of the ConfigMap and Secret are mounted as `/app/.dlt/config.toml` and `/app/.dlt/secrets.toml`. Create the necessary `config.toml` and `secrets.toml` files locally and deploy these resources using `kubectl`.
 
@@ -28,6 +30,10 @@ kubectl create -n openhound configmap openhound-jamf-config \
 kubectl create -n openhound secret generic openhound-jamf-secrets \
   --from-file=secrets.toml=<path_to_local_secrets>.toml
 ```
+
+The chart mounts the ConfigMap key `config.toml` as `/app/.dlt/config.toml` and the Secret key `secrets.toml` as `/app/.dlt/secrets.toml`. Name the keys exactly as shown; keys named `config` or `credentials` do not supply these DLT files.
+
+Put non-sensitive settings in `config.toml` and credentials in `secrets.toml`. For a complete AWS example, including the file contents, AWS SDK mounts, and Helm values, see [Kubernetes deployment for AWS](/openhound/collectors/aws/collect-data#kubernetes-deployment-bloodhound-enterprise).
 
 ## Optional: Additional secret files
 
