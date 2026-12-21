@@ -1,6 +1,6 @@
 ---
 title: Configure Cloud Collector
-description: Configure a collection plan and daily schedule for Cloud Collector in BloodHound Enterprise.
+description: Configure a collection plan and a daily, weekly, or monthly schedule for Cloud Collector in BloodHound Enterprise.
 hidden: true
 ---
 
@@ -237,15 +237,23 @@ In the left navigation menu, go to **Administration** > **Data Collection** > **
   <Step id="schedule" title="Configure a schedule">
     In the **Schedule** section, choose whether to use a new schedule, a schedule saved for another plan, or no schedule. A plan without a schedule can still run on demand.
 
-    For a new schedule, enter a **Schedule Name** and select a **Start Time**. For an existing schedule, select it by name.
+    For an existing schedule, select it by name. For a new schedule, enter a **Schedule Name**, then set its timing:
 
-    <Note>
-      The **Frequency** field defaults to **Daily** and cannot be changed.
-    </Note>
+    - **Frequency**: choose **Daily**, **Weekly**, or **Monthly**.
+    - **Start Date**: the first date the schedule can run.
+    - **Time**: the hour the schedule runs, from **12:00 AM** through **11:00 PM**.
 
-    The **Start Time** menu provides every hour from **12:00am** through **11:00pm** in one-hour increments.
+    Each frequency adds its own fields:
 
-    BloodHound Enterprise displays the selected time in your detected local timezone and shows the corresponding GMT offset. The schedule is stored as a UTC recurrence.
+    | Frequency | Additional fields |
+    | --- | --- |
+    | **Daily** | **Repeat every**: the number of days between runs. |
+    | **Weekly** | **Repeat every**: the number of weeks between runs. **Day(s)**: one or more days of the week. |
+    | **Monthly** | **On Day**: a day of the month from 1 through 31, or **Last day of the month**. A schedule set to day 29, 30, or 31 runs on the last day of shorter months. |
+
+    Below the fields, **Runs** describes the schedule in a sentence, and **Next collection** shows when it runs next. A caption names the timezone the times use.
+
+    BloodHound Enterprise rejects a start date and timing with no future run and shows **Choose timing with a future run.** To discard a new schedule you started, click **Clear schedule draft** at the top of the **Schedule** section.
 
     <Frame>
       <img src="/images/data_collectors/cloud-collector/collection-plan-schedule.png" alt="Schedule section in the Cloud Collector plan form" />
@@ -294,7 +302,7 @@ A tile can show:
 | Tile field | What it shows |
 | --- | --- |
 | Plan name | The name of the collection plan |
-| Schedule | The schedule, with **Disabled** when paused, or **No schedule set** when the plan has no schedule |
+| Frequency | Each schedule's recurrence badge, the same as in [Manage schedules](#manage-schedules). Hover or focus the badge to see the next run. Disabled schedules show a grey badge. **No schedule set** appears when the plan has no schedule. |
 | Latest run time | The latest run time (or **Not run yet** when the plan has not produced a completed run) |
 | Latest result | **Success**, **Warning** (partial success), **Failed**, or **Cancelled**. Open **History** for a failure reason. |
 
@@ -408,10 +416,12 @@ On the **Collection Plans** page, click the calendar icon (**Manage Schedules**)
 | Column | Description |
 | --- | --- |
 | **Schedule Name** | The name you gave the schedule. |
-| **Frequency** | How often the schedule runs, such as **Daily**, followed by its configured time and timezone. Disabled schedules appear grayed out. **Custom recurrence** or **Recurrence unavailable** appears when BloodHound Enterprise cannot summarize the saved recurrence. |
+| **Frequency** | How often the schedule runs, such as **Daily**, **Weekly · Tue, Thu**, or **Monthly · Last day**, followed by its configured time and timezone. Disabled schedules appear grayed out. **Custom recurrence** or **Recurrence unavailable** appears when BloodHound Enterprise cannot summarize the saved recurrence. |
 | **Actions** | Edit and delete actions for the schedule. |
 
 Hover or focus a frequency to see the next run time, **Disabled** for a paused schedule, or **Next run unavailable**.
+
+To find a schedule, enter part of its name in **Search schedules by name**. The search is not case-sensitive and covers every schedule, not only the current page. **No schedules match your search.** appears when nothing matches.
 
 If the schedules fail to load, click **Retry** in the drawer.
 
@@ -423,17 +433,15 @@ To make a plan use a different schedule, edit the plan and choose another schedu
 
 ### Create a schedule
 
-Create a schedule before you need it in a plan, for example to reuse the same run time across several plans.
+Create a schedule before you need it in a plan, for example to reuse the same timing across several plans.
 
 <Steps>
-  <Step title="Open the dialog">
-    In the **Manage Schedules** drawer, click **Create Schedule**.
+  <Step title="Open the Create Schedule drawer">
+    In the **Manage Schedules** drawer, click **Create Schedule**. The **Create Schedule** drawer opens above **Manage Schedules**.
   </Step>
 
   <Step title="Enter the schedule details">
-    Enter a **Schedule Name** and select a **Start Time**. Both fields are required.
-
-    The **Frequency** field is set to **Daily** and cannot be changed. As in the plan's [**Schedule** step](#schedule), BloodHound Enterprise shows start times in your detected local timezone with the corresponding GMT offset.
+    Enter a **Schedule Name** and set the **Frequency**, **Start Date**, **Time**, and any fields for that frequency. The fields are the same as in the plan's [**Schedule** step](#schedule). Check **Runs** and **Next collection** to confirm the timing.
 
     Schedule names must be unique. If the name is already in use, BloodHound Enterprise shows **Schedule name already exists. Choose another name.** and keeps your entries so you can change the name and try again.
   </Step>
@@ -450,16 +458,16 @@ Create a schedule before you need it in a plan, for example to reuse the same ru
 Schedules are shared, so changes apply to every collection plan that uses the schedule.
 
 <Steps>
-  <Step title="Open the dialog">
+  <Step title="Open the Edit Schedule drawer">
     In the schedules table, click the edit icon for the schedule.
 
-    The **Edit Schedule** dialog lists the collection plans that use the schedule. If the list cannot load, click **Retry**.
+    The **Edit Schedule** drawer opens above **Manage Schedules** and lists the collection plans that use the schedule. If the list cannot load, click **Retry**.
   </Step>
 
   <Step title="Update the schedule">
-    Update the **Schedule Name**, the **Start Time**, or both.
+    Update the **Schedule Name**, the timing fields, or both. The timing fields are the same as in the plan's [**Schedule** step](#schedule).
 
-    You can change the **Start Time** only for daily schedules stored in UTC. For other schedules, such as schedules with a custom recurrence, **Start Time** is read-only, but you can still rename the schedule. Renaming a schedule does not change when it runs.
+    If BloodHound Enterprise cannot rebuild a saved schedule's recurrence in these fields, its timing is read-only, but you can still rename it. Renaming a schedule does not change when it runs.
   </Step>
 
   <Step title="Save your changes">
