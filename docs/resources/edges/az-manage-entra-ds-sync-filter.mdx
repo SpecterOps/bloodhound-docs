@@ -26,22 +26,22 @@ This non-traversable edge records filter control. To gain access to the managed 
 
 ### Procedure
 
-1.  Select an attacker-controlled Entra **security group** containing an attacker-controlled user as a direct member. Do not use a direct user app-role assignment or a nested group; Entra DS does not honor either case for this synchronization path.
-2.  In the target tenant, find the service principal with `appId=2565bd9d-da50-47d4-8b85-4c97f669dc36`. Read its `appRoles` and select the enabled role whose display name is `User`.
-3.  Using the user or other directory context that controls the source service principal, create the group entitlement with Microsoft Graph:
+1. Select an attacker-controlled Entra **security group** containing an attacker-controlled user as a direct member. Do not use a direct user app-role assignment or a nested group; Entra DS does not honor either case for this synchronization path.
+1. In the target tenant, find the service principal with `appId=2565bd9d-da50-47d4-8b85-4c97f669dc36`. Read its `appRoles` and select the enabled role whose display name is `User`.
+1. Using the user or other directory context that controls the source service principal, create the group entitlement with Microsoft Graph:
 
-    ```http
-    POST https://graph.microsoft.com/v1.0/servicePrincipals/{service-principal-object-id}/appRoleAssignedTo
-    Content-Type: application/json
+   ```http
+   POST https://graph.microsoft.com/v1.0/servicePrincipals/{service-principal-object-id}/appRoleAssignedTo
+   Content-Type: application/json
 
-    {
-      "principalId": "{attacker-group-object-id}",
-      "resourceId": "{service-principal-object-id}",
-      "appRoleId": "{user-app-role-id}"
-    }
-    ```
+   {
+     "principalId": "{attacker-group-object-id}",
+     "resourceId": "{service-principal-object-id}",
+     "appRoleId": "{user-app-role-id}"
+   }
+   ```
 
-4.  Wait for Entra DS to add the group to `CN=ScopedGroups,OU=AADDSSyncState,...` and synchronize the group and its direct user members. If the controlled user is cloud-only and lacks usable legacy password material, change its password while Entra DS is active and wait for the password to synchronize.
+1. Wait for Entra DS to add the group to `CN=ScopedGroups,OU=AADDSSyncState,...` and synchronize the group and its direct user members. If the controlled user is cloud-only and lacks usable legacy password material, change its password while Entra DS is active and wait for the password to synchronize.
 
 ## Opsec Considerations
 
