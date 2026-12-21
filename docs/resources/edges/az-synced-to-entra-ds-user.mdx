@@ -1,0 +1,46 @@
+---
+title: SyncedToEntraDSUser
+description: The Entra user is synchronized to a corresponding Microsoft Entra Domain Services user.
+---
+
+import EntraDomainServicesBetaNote from '/snippets/hounds/openhound-entra-domain-services-beta-note.mdx';
+
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
+
+<EntraDomainServicesBetaNote />
+
+This edge requires [Entra DS post-processing](/resources/nodes/az-entra-ds#enable-entra-ds-post-processing).
+
+This relationship indicates that the Entra user and the Microsoft Entra Domain Services (Entra DS) user are the same identity across the Entra ID and managed domain boundary.
+
+The Entra DS user is created from the Entra user during synchronization and can be correlated through the BloodHound `aadobjectid` property, collected from the LDAP attribute `msDS-aadObjectId`. Password changes in Entra ID generate and synchronize the password material required for the Entra DS user to authenticate.
+
+BloodHound creates this edge only when the collected data shows that the user has a sign-in identity issued by the Entra tenant hosting the managed domain. A B2B user with an external sign-in identity can still have a synchronized account. BloodHound omits the edge because the user cannot sign in to the managed domain with that identity. BloodHound also omits the edge for pending invitations or inconclusive identity data.
+
+For cloud-only users, Entra ID does not generate the NT hash required by Entra DS until a password change occurs while the managed domain is active. A newly synchronized cloud-only user may exist in Entra DS but remain unusable until the password is changed in Entra ID.
+
+## Abuse Info
+
+An attacker may authenticate as the Entra DS user using the Entra user's credentials. For a cloud-only user that has not changed its password while the managed domain is active, changing the Entra user's password and waiting for Entra DS synchronization to complete generates the password material required for authentication.
+
+### Procedure
+
+1. Obtain the Entra user's current password.
+1. If the account is cloud-only and has not completed a qualifying password change while the managed domain is active, perform that change.
+1. Wait for the legacy Kerberos and NTLM password material to synchronize.
+1. Authenticate with the Entra UPN and the changed password.
+
+## Opsec Considerations
+
+Authenticating as the Entra DS user may create Windows Logon Events and entries in log solutions if Azure Monitor Diagnostic settings are enabled for Entra DS. Changing the Entra user's password may also create Entra ID audit logs.
+
+## Edge Schema
+
+Source: [AZUser](/resources/nodes/az-user)<br />
+Destination: [User](/resources/nodes/user)<br />
+Traversable: **Yes**
+
+## References
+
+- [How objects and credentials are synchronized in a Microsoft Entra Domain Services managed domain](https://learn.microsoft.com/en-us/entra/identity/domain-services/synchronization)
+- [MITRE ATT&CK T1078.002: Valid Accounts - Domain Accounts](https://attack.mitre.org/techniques/T1078/002/)
