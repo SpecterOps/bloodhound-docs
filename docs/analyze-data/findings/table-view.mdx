@@ -9,6 +9,19 @@ import EarlyAccessAccessNote from '/snippets/feature-flag-user-managed.mdx';
 
 The **Findings Table** is an alternate view on the [Attack Paths](/analyze-data/findings/attack-paths) page. Use it to review many <Tooltip tip="A specific instance of an Attack Path that BloodHound Enterprise has identified as a high-value remediation point." cta="Learn more" href="/analyze-data/findings/attack-paths#findings">findings</Tooltip> at once, compare finding state across environments and zones, and triage high-volume result sets faster.
 
+## Prerequisites
+
+The **Findings Table** is enabled by default. To use it, you need access to the environments you want to analyze.
+
+<Note>
+  If [Environment Targeted Access Control (ETAC)](/manage-bloodhound/auth/environment-targeted-access-control) is enabled on your tenant, it can limit which findings and environments appear for your account. Two users can see different rows for the same filters depending on their access.
+</Note>
+
+If you want to investigate findings or change their status from the table, contact your account team to enable the following feature flags:
+
+- **Remediation Drawer** enables the Remediation drawer and the action bar for selected findings.
+- **Attack Paths Unified Findings Switchover** is also required to change finding status from the action bar.
+
 <Frame>
   <img src="/images/attack-paths/table-view.png" alt="A view of the Attack Paths page that shows the table view" />
 </Frame>
@@ -27,35 +40,11 @@ Each row in the table represents a single finding. The table displays the follow
 | **Target Principal** | The principal where the Attack Path ends. |
 | **First Seen** | When BloodHound Enterprise first created the finding. |
 | **Last Seen** | When BloodHound Enterprise last updated the finding. |
-| **Status** | The current status of the finding:<ul><li>**Open**</li><li>**Accepted**</li><li>**Remediated**</li><li>**Deprecated**</li><li>**Orphaned**</li></ul> See [Finding status lifecycle](#finding-status-lifecycle) for definitions and the actions that move a finding between statuses. |
+| **Status** | The current status of the finding:<ul><li>**Open**</li><li>**In Progress**</li><li>**Accepted**</li><li>**Remediated**</li><li>**Deprecated**</li><li>**Orphaned**</li></ul> See [Finding status lifecycle](#finding-status-lifecycle) for definitions and the actions that move a finding between statuses. |
 
 <Note>
   Some findings, typically called [list-based findings](/analyze-data/findings/attack-paths#list-based-finding), do not have a source principal.
 </Note>
-
-## Use cases
-
-Use the **Findings Table** to focus an investigation on a set of findings:
-
-- **Triage findings at scale:** Review a dense list of Attack Path findings and sort by Risk, date, status, or contextual columns. When Findings Prioritization is disabled, sort by severity instead.
-- **Focus an investigation:** Filter by Attack Path, object, severity, platform, environment, zone, and status to move from a broad result set to a smaller set that matches your investigation goal.
-- **Compare scope across environments or zones:** Select multiple environments or zones and review the matching findings together.
-- **Review finding state and recency:** Use **Status**, **First Seen**, and **Last Seen** to understand whether findings are open, accepted, remediated, deprecated, or orphaned, and when BloodHound Enterprise last updated them.
-- **Investigate or remediate a finding:** Select a finding to open it in **Explore** or review its remediation plan.
-- **Preserve table context:** Use the page URL to return to or share the same view, filters, and sort order.
-
-## Prerequisites
-
-Before you can use the **Findings Table**, you must have the following:
-
-- BloodHound Enterprise with the **Findings Table** Early Access feature enabled on the **Early Access Features** page.
-- Access to the environments you want to analyze.
-
-  <EarlyAccessAccessNote feature="Findings Table" />
-
-  <Note>
-    If [Environment Targeted Access Control (ETAC)](/manage-bloodhound/auth/environment-targeted-access-control) is enabled on your tenant, it can limit which findings and environments appear for your account. Two users can see different rows for the same filters depending on their access.
-  </Note>
 
 ## Identify new findings
 
@@ -71,34 +60,15 @@ The badge replaces the timestamp for the duration of that window. After 24 hours
   The **New** state is calculated from the **First Seen** timestamp and is not provided by the API. A finding recreated after it was archived can display both **New** and **Regression**.
 </Note>
 
-## Take action on a finding
+## Identify regressed findings
 
-Select a finding to open an action menu and continue your investigation or remediation workflow.
+A regression is a finding that BloodHound Enterprise detects again after a matching occurrence was remediated and archived. In the **Findings Table**, regressed findings have a red <Badge color="red">Regression</Badge> badge next to the finding name and a highlighted row.
 
-<Steps>
-  <Step title="Select a finding">
-    Click a row to highlight it and display the action menu at the bottom of the table.
+<Frame>
+  <img src="/images/attack-paths/regression-badge.png" alt="The Regression badge in the Findings Table" />
+</Frame>
 
-    <Frame>
-      <img src="/images/attack-paths/table-view-action-menu.png" alt="The Attack Paths table view with the action menu open" />
-    </Frame>
-
-    <Tip>
-      To clear the selection, click the same row again or click outside the table.
-    </Tip>
-  </Step>
-
-  <Step title="Choose an action">
-    Select one of the following actions:
-
-    - **Remediation Plan:** Opens the **Remediation** page filtered to the selected finding, environment, and privilege zone.
-    - **Explore:** Opens the finding in **Explore**.
-    
-      - Relationship-based findings open in **Pathfinding** with the path between the source and target principals.
-      - List-based findings open in **Search**.
-    - **Copy:** Opens a submenu with **Copy Source** and **Copy Target** options to copy a principal's name to your clipboard.
-  </Step>
-</Steps>
+**Regression** is an indicator, not a finding status. The finding keeps its current status, such as **Open**, **In Progress**, or **Accepted**.
 
 ## Filter findings
 
@@ -111,7 +81,7 @@ Use filters to narrow the result set:
 | **Attack Paths** | Search for and select one or more Attack Path finding types. |
 | **Environment** | Select one or more environments, such as an Active Directory domain, Azure tenant, or OpenGraph environment. |
 | **Zone** | Select one or more privilege zones to focus on findings within those zones. |
-| **Status** | Select one or more finding statuses: **Open**, **Accepted**, **Remediated**, **Deprecated**, and **Orphaned**. By default, the table shows **Open** and **Accepted** findings. |
+| **Status** | Select one or more finding statuses: **Open**, **In Progress**, **Accepted**, **Remediated**, **Deprecated**, and **Orphaned**.<br/><br/>By default, the table shows **Open**, **In Progress**, and **Accepted** findings. Hover over the information icon next to **Status** for status definitions. |
 | **Objects** | Search for and select one or more objects. The table shows findings where a selected object is the source or target principal. |
 
 The filters support multi-select. For **Objects**, search by an object's name or identifier, then select it from the results. Selecting **All Objects** removes the object filter.
@@ -153,6 +123,56 @@ Export the findings that match the current filters and sort order to a CSV file.
 </Steps>
 
 The export supports a maximum of **200,000 findings**. If the current result set exceeds this limit, refine the results with filters before downloading. The download icon is unavailable when no findings match, while the result count is loading, or when the table cannot load its results.
+
+## Investigate and update findings
+
+Select findings to investigate a single finding or change the status of one or more findings.
+
+To change finding status, you also need the `Administrator` or `Power User` role.
+
+<Steps>
+  <Step title="Select findings">
+    Select a finding's checkbox to add it to or remove it from the selection. Checking a box does not open the Remediation drawer.
+
+    You can select multiple findings. Clicking outside the table keeps the selection.
+
+    Remediated findings cannot be selected. To clear the selection, uncheck the selected findings or select **Clear selection** in the action bar.
+  </Step>
+
+  <Step title="Review a finding (optional)">
+    Click a row to open its details in the Remediation drawer. You can open the drawer for a **Remediated** finding while keeping your existing selection. If the finding can be selected and is not already selected, the row is added to the selection. While the drawer is open, the action bar is hidden. Close the drawer to return to your selection and its actions.
+
+    The drawer displays the finding's severity, title, description, **Exposure** and **Impact** counts, and **First Seen** and **Last Seen** dates. For list-based findings, **Exposure** displays **N/A** when details load successfully.
+
+    <Frame>
+      <img src="/images/attack-paths/remediation-drawer-example.png" alt="An example of the remediation drawer after clicking a finding" />
+    </Frame>
+
+    In **Object Information**, review the principal's kind, zone, labels, and available properties. For relationship-based findings, the drawer opens on the **Target Principal** tab. Select **Source Principal** to review the other principal. List-based findings show one principal under **Source Principal**.
+
+    BloodHound uses the current object information when it is available. If it cannot retrieve the current information, the drawer shows the object details recorded during analysis. If neither is available, object information is unavailable.
+  </Step>
+
+  <Step title="Choose an action">
+    When one finding is selected, use the following actions:
+
+    - **Remediation Plan** opens the **Remediation** page in a new tab, filtered by finding type, environment, and privilege zone.
+    - **Explore** opens the finding in a new tab. Relationship-based findings open in **Pathfinding** and list-based findings open in **Search**.
+    - **Copy** copies a principal name to the clipboard. For relationship-based findings, choose **Copy Source** or **Copy Target**. For list-based findings, the option includes the principal's kind, such as **Copy User**.
+
+    When multiple findings are selected, the action bar shows the number selected and offers bulk status changes if the status flag is enabled.
+  </Step>
+
+  <Step title="Change finding status (optional)">
+    The status control shows the shared current status when all selected findings have the same status. It shows **Mark as** when their statuses differ. Open the control to choose **Open**, **In Progress**, or **Accepted**. The menu omits the current status when all selected findings share it. Changing an **Accepted** finding to **Open** or **In Progress** removes its risk acceptance.
+
+    To accept one or more findings, choose **Accepted** and set an acceptance duration. The dialog defaults to 90 days and accepts a whole number of at least 1. For details, see [Risk Acceptance](/analyze-data/findings/risk-acceptance).
+
+    For bulk updates, BloodHound updates each finding separately. If some updates fail, a notification reports how many succeeded and how many failed. Successfully updated findings are removed from the selection, and findings that could not be updated remain selected.
+
+    The table refreshes after a status update. The default **Status** filter includes **In Progress**. If you customize the filter, include **In Progress** to keep findings visible after you mark them as being worked on.
+  </Step>
+</Steps>
 
 ## Prioritize findings
 
@@ -231,7 +251,17 @@ flowchart LR
         accepted -->|"Remove or expire<br/>acceptance"| open
     end
 
+    subgraph gated["In Progress workflow (when enabled for your instance)"]
+        inProgress["<b>In Progress</b><br/>Marked as being worked on"]
+    end
+
+    open -.->|"Start work"| inProgress
+    inProgress -.->|"Mark as Open"| open
+    inProgress -.->|"Accept risk"| accepted
+    accepted -.->|"Remove acceptance<br/>and start work"| inProgress
+
     open --> systemChange
+    inProgress --> systemChange
     accepted --> systemChange
 
     subgraph archived["System-archived outcomes"]
@@ -251,12 +281,13 @@ flowchart LR
 The following table describes the stored value and meaning of each finding status, and whether the status marks a finding as archived.
 
 <Tip>
-  Open findings use normal emphasis, while accepted and archived findings are dimmed so you can focus on findings that need attention without checking the **Status** column for every row.
+  Open and in-progress findings use normal emphasis, while accepted and archived findings are dimmed so you can focus on findings that need attention without checking the **Status** column for every row.
 </Tip>
 
 | Status | Stored value | Meaning | Archived |
 | --- | --- | --- | --- |
 | **Open** | `active` | BloodHound currently detects the finding and no acceptance applies. This is the default state for a newly detected finding, and it needs attention. | No |
+| **In Progress** | `in_progress` | You marked the finding as being worked on. The finding remains active while remediation is underway. | No |
 | **Accepted** | `accepted` | You accepted the finding as a known risk and the acceptance has not expired. Accepted findings remain in posture calculations. | No |
 | **Remediated** | `remediated` | A later analysis run no longer detects the Attack Path, so BloodHound archived the finding. This reflects actual risk reduction. | Yes |
 | **Orphaned** | `orphaned` | The environment or OpenGraph extension associated with the finding was archived or removed and is no longer collected, so BloodHound archived the finding. | Yes |
@@ -264,10 +295,13 @@ The following table describes the stored value and meaning of each finding statu
 
 ### User-driven transitions
 
-You control the transition between **Open** and **Accepted**:
+Use the [action menu](#investigate-and-update-findings) to change a finding's status:
 
-- **Open to Accepted:** Accept the finding and set an acceptance duration. BloodHound records an acceptance expiration for the finding. For steps, see [Risk Acceptance](/analyze-data/findings/risk-acceptance).
+- **Open to In Progress:** Mark the finding as being worked on.
+- **In Progress to Open:** Mark the finding as open when it is no longer being worked on.
+- **Open or In Progress to Accepted:** Accept the finding and set an acceptance duration. BloodHound records an acceptance expiration for the finding. For steps, see [Risk Acceptance](/analyze-data/findings/risk-acceptance).
 - **Accepted to Open:** Remove the acceptance manually, or wait for the acceptance period to expire. In both cases, the finding returns to **Open**.
+- **Accepted to In Progress:** Mark the finding as being worked on. This removes its risk acceptance.
 
 ### System-driven transitions
 
@@ -280,5 +314,5 @@ BloodHound sets the archived statuses automatically during analysis. You cannot 
 <Note>
   **Remediated**, **Orphaned**, and **Deprecated** are terminal, archived states. When BloodHound archives a finding, it records an archive time and updates the finding's last-updated time.
 
-  **First Seen** reflects when the finding was first created, and **Last Seen** reflects the most recent update, including a status change. **Open** and **Accepted** findings are not archived and continue to count toward your posture.
+  **First Seen** reflects when the finding was first created, and **Last Seen** reflects the most recent update, including a status change. **Open**, **In Progress**, and **Accepted** findings are not archived and continue to count toward your posture.
 </Note>
