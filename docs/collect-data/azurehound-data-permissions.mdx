@@ -9,17 +9,19 @@ import ArmPermissions from '/snippets/hounds/azurehound-arm-permissions.mdx';
 
 <img noZoom src="/assets/enterprise-AND-community-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise and CE"/>
 
-AzureHound CE and AzureHound Enterprise collect the same data by utilizing the [AzureHound CE](https://github.com/SpecterOps/AzureHound) collection code, maintained by the BloodHound Enterprise Engineering team.
+AzureHound CE and AzureHound Enterprise collect the same data using the [AzureHound CE](https://github.com/SpecterOps/AzureHound) collection code, maintained by the BloodHound Enterprise Engineering team.
 
 AzureHound collects two categories of data:
 
-- **Entra ID** — users, groups, applications, service principals, devices, and role assignments via the [Microsoft Graph API](https://learn.microsoft.com/en-us/graph/overview)
-- **Azure Resource Manager (ARM)** — subscriptions, management groups, resource groups, VMs, key vaults, and other Azure resources via the [ARM REST API](https://learn.microsoft.com/en-us/rest/api/azure/)
+| Data Category | Description |
+| --- | --- |
+| **Entra ID** | Users, groups, applications, service principals, devices, and role assignments via the [Microsoft Graph API](https://learn.microsoft.com/en-us/graph/overview) |
+| **Azure Resource Manager (ARM)** | Subscriptions, management groups, resource groups, VMs, key vaults, and other Azure resources via the [ARM REST API](https://learn.microsoft.com/en-us/rest/api/azure/) |
 
-This article details the least-privilege permissions required for each data type.
+This page details the least-privilege permissions required for each data type.
 
 <Warning>
-  AzureHound needs permissions in **both** places. Graph permissions alone do not grant access to Azure resources, and an Azure RBAC role alone does not grant access to Entra ID objects. If you skip the [Azure Resource Manager](#azure-resource-manager) role, AzureHound collects no Azure resource data and logs no error.
+  AzureHound requires permissions in _both_ places. Graph permissions alone do not grant access to Azure resources, and an Azure RBAC role alone does not grant access to Entra ID objects. If you skip the [Azure Resource Manager](/collect-data/azurehound-data-permissions#azure-resource-manager) role, AzureHound collects no Azure resource data and logs no error.
 </Warning>
 
 ## Choose a configuration method
@@ -28,15 +30,16 @@ You can grant AzureHound access with granular least-privilege permissions or wit
 
 |  | Least-privilege (recommended) | Broad built-in permissions |
 | --- | --- | --- |
-| **Entra ID (Microsoft Graph)** | Granular application permissions listed in [Entra ID](#entra-id) | `Directory.Read.All` and `RoleManagement.Read.All` |
-| **Azure Resource Manager** | AzureHound Reader custom role listed in [Azure Resource Manager](#azure-resource-manager), assigned at the Tenant Root Management Group | Built-in `Reader` role on all subscriptions |
+| **Entra ID (Microsoft Graph)** | Granular application permissions listed in [Entra ID](/collect-data/azurehound-data-permissions#entra-id) | `Directory.Read.All` and `RoleManagement.Read.All` |
+| **Azure Resource Manager** | AzureHound Reader custom role listed in [Azure Resource Manager](/collect-data/azurehound-data-permissions#azure-resource-manager), assigned at the Tenant Root Management Group | Built-in `Reader` role on all subscriptions |
 | **Pros** | <ul><li>Grants only the access AzureHound needs</li><li>Smaller blast radius if the service principal is compromised</li><li>Easier to justify in security reviews</li></ul> | <ul><li>Fewer individual permissions to configure</li><li>Automatically covers new permissions AzureHound may require in the future</li></ul> |
 | **Cons** | <ul><li>More permissions to grant and a custom role to create</li><li>You may need to add permissions when AzureHound adds new collection features</li></ul> | <ul><li>Grants more access than AzureHound needs</li><li>`Directory.Read.All` and `Reader` expose more directory and resource data than required</li></ul> |
 
 The trade-off is between least-privilege and least-maintenance.
 
-<Warning>The AzureHound service principal does not require the `Directory.Read.All` Microsoft Graph permission, the `Reader` Azure role on all subscriptions, and the `Directory Readers` Entra ID role. These built-in permissions and roles grant more access than AzureHound needs. You can follow the least-privilege guidance below instead.</Warning>
-
+<Warning>
+  The AzureHound service principal does not require the `Directory.Read.All` Microsoft Graph permission, the `Reader` Azure role on all subscriptions, and the `Directory Readers` Entra ID role. These built-in permissions and roles grant more access than AzureHound needs. You can follow the least-privilege guidance below instead.
+</Warning>
 
 ## Entra ID
 
@@ -53,17 +56,27 @@ This information includes:
 * Entra ID role definitions, active role assignments, and PIM-eligible role assignments.
 * Role management policy assignments.
 
-**Collection Method:** AzureHound collects this information via GET requests to the [Microsoft Graph API](https://learn.microsoft.com/en-us/graph/overview) (`https://graph.microsoft.com`), using both `v1.0` and `beta` endpoints.
+### Collection method
 
-**Default Permissions:** A service principal with no explicit Microsoft Graph application permissions cannot read any Entra ID objects. Application permissions must be explicitly granted on the app registration and admin-consented before the service principal can access directory data. The default `User.Read` delegated permission granted to all new app registrations does not apply to AzureHound and can be removed.
+AzureHound collects this information via GET requests to the [Microsoft Graph API](https://learn.microsoft.com/en-us/graph/overview) (`https://graph.microsoft.com`), using both `v1.0` and `beta` endpoints.
 
-**Least-Privileged Option:** Grant the following granular Microsoft Graph **application** permissions:
+### Default permissions
+
+A service principal with no explicit Microsoft Graph application permissions cannot read any Entra ID objects. Application permissions must be explicitly granted on the app registration and admin-consented before the service principal can access directory data.
+
+The default `User.Read` delegated permission granted to all new app registrations does not apply to AzureHound and can be removed.
+
+### Least-privileged option
+
+Grant the following granular Microsoft Graph **application** permissions:
 
 <EntraIdPermissions />
 
 All permissions must be granted as **application** permissions (not delegated) and require admin consent. The `Directory Readers` Entra ID role is **not required** when using application-based authentication, as access is controlled entirely by Graph application permissions.
 
-Granting broad permissions (`Directory.Read.All`, `RoleManagement.Read.All`) instead of their granular equivalents can automatically cover any new permissions AzureHound requires in the future — for example, if AzureHound adds support for Defender role management, `RoleManagement.Read.All` will include that scope. The trade-off is between least-privilege and least-maintenance. The hierarchy below shows which granular permissions are covered by a broader one (✓ = least-privilege permission from the table above):
+Granting broad permissions (`Directory.Read.All`, `RoleManagement.Read.All`) instead of their granular equivalents can automatically cover any new permissions AzureHound requires in the future — for example, if AzureHound adds support for Defender role management, `RoleManagement.Read.All` will include that scope.
+
+The trade-off is between least-privilege and least-maintenance. The hierarchy below shows which granular permissions are covered by a broader one (✓ = least-privilege permission from the table above):
 
 - `Directory.Read.All`
   - `User.Read.All` ✓
@@ -95,18 +108,26 @@ This information includes:
 * Managed clusters (AKS).
 * RBAC role assignments at every resource scope (management group, subscription, resource group, and individual resources).
 
-**Collection Method:** AzureHound collects this information via GET requests to the [ARM REST API](https://learn.microsoft.com/en-us/rest/api/azure/) (`https://management.azure.com`).
+### Collection method
 
-**Default Permissions:** Azure RBAC is deny-by-default. A service principal with no explicit role assignments cannot read any Azure resources. All resource reads (resource groups, VMs, key vaults, role assignments, etc.) require an explicit RBAC role assignment.
+AzureHound collects this information via GET requests to the [ARM REST API](https://learn.microsoft.com/en-us/rest/api/azure/) (`https://management.azure.com`).
 
-**Least-Privileged Option:** Create a custom Azure RBAC role (AzureHound Reader) with the following actions:
+### Default permissions
+
+Azure RBAC is deny-by-default. A service principal with no explicit role assignments cannot read any Azure resources. All resource reads (resource groups, VMs, key vaults, role assignments, etc.) require an explicit RBAC role assignment.
+
+### Least-privileged option
+
+Create a custom Azure RBAC role (AzureHound Reader) with the following actions:
 
 <ArmPermissions />
 
 All actions are read-only management plane actions. The role has no `dataActions`.
 
 <Warning>
-  Assign the role at the **Tenant Root Management Group** so that all actions propagate to every scope where AzureHound collects: management groups, subscriptions, resource groups, and individual resources. If you assign it at a lower scope (for example, a single subscription), AzureHound cannot read resources outside that scope, and no error is logged because those resources are invisible to the service principal.
+  Assign the role at the **Tenant Root Management Group** so that all actions propagate to every scope where AzureHound collects: management groups, subscriptions, resource groups, and individual resources.
+
+  If you assign it at a lower scope (for example, a single subscription), AzureHound cannot read resources outside that scope, and no error is logged because those resources are invisible to the service principal.
 </Warning>
 
 To create the role, copy the JSON definition below or download <a href="/assets/azurehound-reader-role.json" download>azurehound-reader-role.json</a>. Replace `<tenantRootGroupId>` with your [Tenant Root Management Group ID](https://learn.microsoft.com/en-us/azure/governance/management-groups/overview#root-management-group-for-each-directory) (this is your Entra ID tenant ID).
