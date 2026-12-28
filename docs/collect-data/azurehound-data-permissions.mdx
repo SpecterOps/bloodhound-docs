@@ -5,6 +5,7 @@ description: "Learn how AzureHound collects data and the permissions required."
 ---
 
 import EntraIdPermissions from '/snippets/hounds/azurehound-entra-id-permissions.mdx';
+import ArmPermissions from '/snippets/hounds/azurehound-arm-permissions.mdx';
 
 <img noZoom src="/assets/enterprise-AND-community-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise and CE"/>
 
@@ -16,6 +17,23 @@ AzureHound collects two categories of data:
 - **Azure Resource Manager (ARM)** — subscriptions, management groups, resource groups, VMs, key vaults, and other Azure resources via the [ARM REST API](https://learn.microsoft.com/en-us/rest/api/azure/)
 
 This article details the least-privilege permissions required for each data type.
+
+<Warning>
+  AzureHound needs permissions in **both** places. Graph permissions alone do not grant access to Azure resources, and an Azure RBAC role alone does not grant access to Entra ID objects. If you skip the [Azure Resource Manager](#azure-resource-manager) role, AzureHound collects no Azure resource data and logs no error.
+</Warning>
+
+## Choose a configuration method
+
+You can grant AzureHound access with granular least-privilege permissions or with broader built-in permissions and roles. Both methods require configuration for Entra ID **and** Azure Resource Manager.
+
+|  | Least-privilege (recommended) | Broad built-in permissions |
+| --- | --- | --- |
+| **Entra ID (Microsoft Graph)** | Granular application permissions listed in [Entra ID](#entra-id) | `Directory.Read.All` and `RoleManagement.Read.All` |
+| **Azure Resource Manager** | AzureHound Reader custom role listed in [Azure Resource Manager](#azure-resource-manager), assigned at the Tenant Root Management Group | Built-in `Reader` role on all subscriptions |
+| **Pros** | <ul><li>Grants only the access AzureHound needs</li><li>Smaller blast radius if the service principal is compromised</li><li>Easier to justify in security reviews</li></ul> | <ul><li>Fewer individual permissions to configure</li><li>Automatically covers new permissions AzureHound may require in the future</li></ul> |
+| **Cons** | <ul><li>More permissions to grant and a custom role to create</li><li>You may need to add permissions when AzureHound adds new collection features</li></ul> | <ul><li>Grants more access than AzureHound needs</li><li>`Directory.Read.All` and `Reader` expose more directory and resource data than required</li></ul> |
+
+The trade-off is between least-privilege and least-maintenance.
 
 <Warning>The AzureHound service principal does not require the `Directory.Read.All` Microsoft Graph permission, the `Reader` Azure role on all subscriptions, and the `Directory Readers` Entra ID role. These built-in permissions and roles grant more access than AzureHound needs. You can follow the least-privilege guidance below instead.</Warning>
 
@@ -81,10 +99,55 @@ This information includes:
 
 **Default Permissions:** Azure RBAC is deny-by-default. A service principal with no explicit role assignments cannot read any Azure resources. All resource reads (resource groups, VMs, key vaults, role assignments, etc.) require an explicit RBAC role assignment.
 
-**Least-Privileged Option:** Create a custom Azure RBAC role with only the specific actions AzureHound requires, and assign it at the **Tenant Root Management Group** so that all actions propagate to every scope where AzureHound collects — management groups, subscriptions, resource groups, and individual resources. If assigned at a lower scope (e.g., a single subscription), AzureHound will not be able to read resources outside that scope and no error will be logged as the resources are invisible to the service principal.
+**Least-Privileged Option:** Create a custom Azure RBAC role (AzureHound Reader) with the following actions:
 
-For step-by-step instructions on creating and assigning this as a custom role — either manually in the Azure portal or via script, see [Create and assign required access roles](/install-data-collector/install-azurehound/azure-configuration#create-and-assign-required-access-roles). Replace `<tenantRootGroupId>` in the JSON definition with your [Tenant Root Management Group ID](https://learn.microsoft.com/en-us/azure/governance/management-groups/overview#root-management-group-for-each-directory) (this is your Entra ID tenant ID).
+<ArmPermissions />
 
-Download <a href="/assets/azurehound-reader-role.json" download>azurehound-reader-role.json</a>
+All actions are read-only management plane actions. The role has no `dataActions`.
+
+<Warning>
+  Assign the role at the **Tenant Root Management Group** so that all actions propagate to every scope where AzureHound collects: management groups, subscriptions, resource groups, and individual resources. If you assign it at a lower scope (for example, a single subscription), AzureHound cannot read resources outside that scope, and no error is logged because those resources are invisible to the service principal.
+</Warning>
+
+To create the role, copy the JSON definition below or download <a href="/assets/azurehound-reader-role.json" download>azurehound-reader-role.json</a>. Replace `<tenantRootGroupId>` with your [Tenant Root Management Group ID](https://learn.microsoft.com/en-us/azure/governance/management-groups/overview#root-management-group-for-each-directory) (this is your Entra ID tenant ID).
+
+```json azurehound-reader-role.json
+{
+    "properties": {
+        "roleName": "AzureHound Reader",
+        "description": "Least-privilege read-only role for AzureHound data collection from Azure Resource Manager.",
+        "assignableScopes": [
+            "/providers/Microsoft.Management/managementGroups/<tenantRootGroupId>"
+        ],
+        "permissions": [
+            {
+                "actions": [
+                    "Microsoft.Resources/tenants/read",
+                    "Microsoft.Resources/subscriptions/read",
+                    "Microsoft.Resources/subscriptions/resourceGroups/read",
+                    "Microsoft.Authorization/roleAssignments/read",
+                    "Microsoft.Management/managementGroups/read",
+                    "Microsoft.Management/managementGroups/descendants/read",
+                    "Microsoft.Compute/virtualMachines/read",
+                    "Microsoft.Compute/virtualMachineScaleSets/read",
+                    "Microsoft.KeyVault/vaults/read",
+                    "Microsoft.Web/sites/read",
+                    "Microsoft.ContainerRegistry/registries/read",
+                    "Microsoft.ContainerService/managedClusters/read",
+                    "Microsoft.Automation/automationAccounts/read",
+                    "Microsoft.Logic/workflows/read",
+                    "Microsoft.Storage/storageAccounts/read",
+                    "Microsoft.Storage/storageAccounts/blobServices/containers/read"
+                ],
+                "notActions": [],
+                "dataActions": [],
+                "notDataActions": []
+            }
+        ]
+    }
+}
+```
+
+For step-by-step instructions on creating and assigning the custom role in the Azure portal, see [Create and assign required access roles](/install-data-collector/install-azurehound/azure-configuration#create-and-assign-required-access-roles).
 
 <Info>Key vault access policies are extracted from the vault properties returned by `Microsoft.KeyVault/vaults/read` — this is a management plane operation only. AzureHound does not access the Key Vault data plane and cannot read secrets, keys, or certificates. It only reads vault metadata to determine *who has access* to the vault, not the vault contents themselves.</Info>
