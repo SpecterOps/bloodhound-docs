@@ -109,6 +109,34 @@ password = "mypassword"
 host = "https://tenant.jamfcloud.com"
 ```
 
+## Estimate the node count
+
+Use the node count estimate to find out roughly how many nodes a full collection would add to BloodHound, without running one. This option requires openhound-jamf 0.6.0 or later.
+
+Set the following parameter under `[sources.jamf]` in `config.toml`, or use its environment variable. This section is separate from the `[sources.source.jamf.credentials]` section that holds your credentials.
+
+| Parameter name | Environment variable       | Default | Description                                                                        |
+|----------------|----------------------------|---------|------------------------------------------------------------------------------------|
+| `NodesOnly`    | `SOURCES__JAMF__NODESONLY` | `false` | Collect only the data that becomes nodes and print the projected node count.       |
+
+```toml title="config.toml"
+[sources.jamf]
+NodesOnly = true
+```
+
+Then run the collect command from the OpenHound CLI without a resource list:
+
+```bash
+openhound collect jamf ./node-count
+```
+
+The collector gathers the data that becomes nodes in a temporary workspace, skips enrichment that only feeds edges, and prints the number of unique nodes as `<count> Projected Nodes`. It writes no collection data to the output directory. The estimate uses the same credentials and Jamf Pro privileges as a full collection.
+
+Keep the following limitations in mind:
+
+- The collect command fails if you pass a resource list while `NodesOnly` is `true`.
+- The convert command fails while `NodesOnly` is `true`. Set it back to `false`, or remove it, before you run a full collection and convert the results.
+
 ## Run OpenHound and collect data
 
 <RunAndCollect source="Jamf" env="Pro tenant" />
