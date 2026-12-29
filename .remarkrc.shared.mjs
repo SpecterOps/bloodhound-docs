@@ -18,5 +18,5 @@ export const basePlugins = [
   ["remark-lint-fenced-code-marker", "`"],
   "remark-lint-no-duplicate-definitions",
   "remark-lint-no-unused-definitions",
-  ["remark-lint-no-undefined-references", { allow: ["BHE only", "CE only"] }],
+  ["remark-lint-no-undefined-references", { allow: ["BHE only", "CE only", "x", " ", "enterprise", "repository", "organization", "demo", "computed", "repository - computed", "workflow"] }],
 ];
