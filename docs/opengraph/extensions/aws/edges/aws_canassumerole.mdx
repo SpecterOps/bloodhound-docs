@@ -1,0 +1,50 @@
+---
+title: "AWS_CanAssumeRole"
+description: "AWS_CanAssumeRole direction, traversability, and interpretation in the AWS schema."
+---
+
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only" />
+
+The principal can call `sts:AssumeRole` to assume the target role.
+
+## Edge Schema
+
+- Source: [AWS_Role](/opengraph/extensions/aws/nodes/aws_role), [AWS_User](/opengraph/extensions/aws/nodes/aws_user)
+- Destination: [AWS_Role](/opengraph/extensions/aws/nodes/aws_role)
+- Traversable: ✅
+
+BloodHound can include this relationship in an Attack Path.
+
+### Endpoint pairs
+
+| Source Node Types | Destination Node Types |
+| --- | --- |
+| [AWS_Role](/opengraph/extensions/aws/nodes/aws_role) | [AWS_Role](/opengraph/extensions/aws/nodes/aws_role) |
+| [AWS_User](/opengraph/extensions/aws/nodes/aws_user) | [AWS_Role](/opengraph/extensions/aws/nodes/aws_role) |
+
+## Diagram
+
+```mermaid
+graph LR
+    s0["AWS_Role"]
+    s1["AWS_User"]
+    t0["AWS_Role"]
+    s0 -->|AWS_CanAssumeRole| t0
+    s1 -->|AWS_CanAssumeRole| t0
+```
+
+## Interpretation
+
+For cross-account access, the role's trust policy must allow the request and the caller's identity policy must allow `sts:AssumeRole`. Within the same account, a role's trust policy can grant `sts:AssumeRole` directly to an IAM user without a separate identity-policy `Allow`. [AWS STS AssumeRole documentation](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+
+The collector evaluates authorization to determine whether to emit this edge. `AWS_Trusts` and `AWS_TrustedBy` record trust declarations.
+
+## Authorization evidence
+
+Associated API action: `sts:AssumeRole`.
+
+## Evaluation limits
+
+This edge represents the collector's model of collected authorization and resource state. It does not prove that every runtime request succeeds. Inspect unresolved `conditions` and `trust_policy_conditions` when present; `has_conditions` and `has_trust_policy_conditions` indicate retained evidence. Composite edges can include `methods` or `composite_components` describing their derivation.
+
+[AWS schema](/opengraph/extensions/aws/schema)

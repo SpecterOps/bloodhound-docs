@@ -18,7 +18,7 @@ The source branch is release-specific. You must have an explicit target stage br
 1. Compare it with the specification on the main branch.
 1. Review endpoint, tag, and schema changes.
 1. Confirm the runtime OpenAPI configuration and overlays still apply.
-1. Validate the documentation build and inspect a local rendered site.
+1. Validate the documentation build.
 1. Review the complete diff and update related non-API documentation when needed.
 
 ## Fetch the updated specification
