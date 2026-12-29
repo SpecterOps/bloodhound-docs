@@ -19,7 +19,7 @@ export const InstallExtension = ({
           <strong>BloodHound Enterprise</strong>:{' '}
           {enterpriseEmbedded ? (
             <>
-              In BloodHound Enterprise, {source} is supported as a pre-installed <Tooltip tip="Packages an extension definition schema with supported assets (such as saved queries and Privilege Zone rules" cta="Learn more" href="/opengraph/extensions/manage#extension-bundles">extension bundle</Tooltip>. Use the <a href="/opengraph/extensions/manage">OpenGraph Management</a> page to verify the installed version or update to a newer version manually outside the standard BloodHound Enterprise release cycle.
+              In BloodHound Enterprise, {source} is supported as a pre-installed <Tooltip tip="Packages an extension definition schema with supported assets (such as saved queries and Privilege Zone rules"><a href="/opengraph/extensions/manage#extension-bundles">extension bundle</a></Tooltip>. Use the <a href="/opengraph/extensions/manage">OpenGraph Management</a> page to verify the installed version or update to a newer version manually outside the standard BloodHound Enterprise release cycle.
             </>
           ) : (
             <>
