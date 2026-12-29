@@ -74,7 +74,15 @@ To edit the docs:
 
 1. Follow the [documentation style guide](.agents/style-guide.md) and [Mintlify guidance](.agents/mintlify-guidance.md) while writing and formatting the page.
 
-1. _(Optional)_ Run the following commands to validate your changes:
+1. Lint your changes. This requires Node 26 and the dependencies from [Set up your environment](#set-up-your-environment).
+
+   ```bash
+   npm run lint:docs
+   ```
+
+   The `lint` check on your pull request fails on any lint warning in an `.mdx` file that you add, modify, or rename under `docs/`. See [Lint rules](.agents/style-guide.md#lint-rules) for how to fix common warnings.
+
+1. _(Optional)_ Run the following commands from the `docs/` directory to validate your changes:
 
    | Command | Description |
    | ------- | ----------- |
@@ -82,7 +90,6 @@ To edit the docs:
    | `mint broken-links` | Checks for broken links |
    | `mint a11y` | Checks for accessibility issues |
    | `mint dev` | Starts a local development server for previewing the documentation site |
-   | `npm run lint:docs` (run from the repository root) | Lints Markdown/MDX formatting; requires Node 26 and `npm install` (see [Set up your environment](#0-set-up-your-environment)) |
 
    If you get stuck on local development, see the [Mintlify documentation](https://mintlify.com/docs/development).
 

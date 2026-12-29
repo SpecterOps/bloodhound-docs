@@ -27,6 +27,23 @@ Use this guide with `docs/AGENTS.md` when writing or substantially editing docum
 - Use numbered lists for ordered actions and bullets for unordered guidance.
 - Keep lists concise and task-focused. Avoid terminal punctuation on fragments; use periods for complete sentences.
 
+## Lint rules
+
+A pull request check lints every changed `.mdx` file under `docs/`, and any warning fails it. The [`.remarkrc.shared.mjs`](../.remarkrc.shared.mjs) and [`.remarkrc.mjs`](../.remarkrc.mjs) files are the source of truth. These rules affect how you write:
+
+- Start page headings at H2. Files in `docs/snippets/` are exempt.
+- Write headings with `#` characters, not underlines.
+- Use backtick fences for code blocks, and give every fence a language.
+- Number every ordered list item `1.`.
+- Put one space after a list marker, and use the same unordered list marker throughout a file.
+- Don't leave undefined, unused, or duplicate link reference definitions.
+
+### Literal square brackets
+
+The linter reads bracketed text such as `[name]` as a link reference and fails if no matching definition exists. When the brackets are literal text, escape the opening bracket with a backslash: `\[name]`. You don't need to escape brackets inside inline code or code blocks.
+
+These labels are allowed without escaping: `[BHE only]`, `[CE only]`, `[x]`, `[ ]`, `[enterprise]`, `[repository]`, `[organization]`, `[demo]`, `[computed]`, `[repository - computed]`, and `[workflow]`. The `no-undefined-references` entry in [`.remarkrc.shared.mjs`](../.remarkrc.shared.mjs) holds the current list.
+
 ## UI, code, and permissions
 
 - Match UI labels and capitalization exactly. Format UI labels as bold, such as **Settings**; include the element type only when it adds clarity.
