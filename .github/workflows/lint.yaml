@@ -1,15 +1,9 @@
 name: Validation
 
+# No `paths` filter: this is a required status check, and a workflow skipped by
+# path filtering never reports, which leaves the PR blocked.
 on:
   pull_request:
-    paths:
-      - "docs/**"
-      - ".remarkrc.mjs"
-      - ".remarkrc.shared.mjs"
-      - ".remarkignore"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/lint.yaml"
 
 permissions:
   contents: read
@@ -33,32 +27,19 @@ jobs:
       # supply-chain attack surface (e.g. a compromised package exfiltrating CI secrets).
       - run: npm ci --ignore-scripts
 
-      # Informational during rollout: this reports the legacy backlog,
-      # but does not block the PR.
-      - name: Audit all documentation
-        run: npm run lint:docs
-        continue-on-error: true
-
-      # Blocking: new pages must follow the lint rules from the start.
-      - name: Lint new documentation
+      # Lints only the MDX pages this PR adds, modifies, or renames.
+      - name: Lint changed .mdx files only
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         shell: bash
         run: |
-          mapfile -d '' changed_files < <(
-            git diff --name-only -z --diff-filter=A \
-              "${BASE_SHA}...HEAD" -- docs/
-          )
-
-          files=()
-          for file in "${changed_files[@]}"; do
-            case "$file" in
-              *.md|*.mdx) files+=("$file") ;;
-            esac
-          done
+          # Write to a file first so a failed diff fails the step.
+          git diff --name-only -z --diff-filter=d \
+            "${BASE_SHA}...HEAD" -- 'docs/*.mdx' > "${RUNNER_TEMP}/changed-mdx"
+          mapfile -d '' files < "${RUNNER_TEMP}/changed-mdx"
 
           if (( ${#files[@]} == 0 )); then
-            echo "No new Markdown or MDX pages to lint."
+            echo "No changed MDX pages to lint."
             exit 0
           fi
 
