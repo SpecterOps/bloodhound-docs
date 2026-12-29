@@ -32,7 +32,7 @@ The traversable GH_CanPwnRequest edge indicates that a repository role can explo
 A workflow is considered pwn-requestable (`is_pwn_requestable = true`) when **all** of the following are true:
 
 1. **`pull_request_target` trigger**: The workflow is triggered by `pull_request_target`, which runs in the context of the base branch (not the fork) and has access to the base branch's secrets and permissions.
-2. **Attacker-controlled checkout**: A step uses `actions/checkout` with a `ref` parameter pointing to the pull request head, meaning attacker-supplied code from the fork replaces the trusted repository contents. Detected ref patterns:
+1. **Attacker-controlled checkout**: A step uses `actions/checkout` with a `ref` parameter pointing to the pull request head, meaning attacker-supplied code from the fork replaces the trusted repository contents. Detected ref patterns:
    - `${{ github.event.pull_request.head.sha }}`
    - `${{ github.event.pull_request.head.ref }}`
    - `${{ github.head_ref }}`
@@ -42,10 +42,10 @@ A workflow is considered pwn-requestable (`is_pwn_requestable = true`) when **al
 An edge is drawn from a [GH_RepoRole](/opengraph/extensions/github/nodes/gh_reporole) to the repository (and its branches) when:
 
 1. **Read access**: The role has a [GH_ReadRepoContents](/opengraph/extensions/github/edges/gh_readrepocontents) edge to the repository (read access is the minimum required to fork).
-2. **Forkability**: The repository can be forked by the role holder:
+1. **Forkability**: The repository can be forked by the role holder:
    - **Public repos**: Always forkable by anyone on GitHub.
    - **Private/internal repos**: Requires both the organization setting `members_can_fork_private_repositories = true` AND the repository setting `allow_forking = true`.
-3. **Pwn-requestable workflow**: The repository has at least one workflow with `is_pwn_requestable = true`.
+1. **Pwn-requestable workflow**: The repository has at least one workflow with `is_pwn_requestable = true`.
 
 ### Branch Targeting
 

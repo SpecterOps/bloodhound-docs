@@ -15,10 +15,10 @@ This document provides empirically verified analysis of how GitHub branch protec
 A user with write access ([GH_WriteRepoContents](/opengraph/extensions/github/edges/gh_writerepocontents)) to a repository can:
 
 1. Create a **new branch** in the repository
-2. Push a **workflow file** (`.github/workflows/*.yml`) to that branch with `on: push` trigger
-3. The workflow executes automatically on push
-4. The workflow can access **all repo-level and org-level secrets** ([GH_HasSecret](/opengraph/extensions/github/edges/gh_hassecret)) available to the repository
-5. The workflow exfiltrates the secrets (e.g., via HTTP request to an attacker-controlled server)
+1. Push a **workflow file** (`.github/workflows/*.yml`) to that branch with `on: push` trigger
+1. The workflow executes automatically on push
+1. The workflow can access **all repo-level and org-level secrets** ([GH_HasSecret](/opengraph/extensions/github/edges/gh_hassecret)) available to the repository
+1. The workflow exfiltrates the secrets (e.g., via HTTP request to an attacker-controlled server)
 
 **Graph path:** `(:GH_User)-[:GH_HasRole|GH_HasBaseRole|GH_MemberOf*1..]->(:GH_RepoRole)-[:GH_WriteRepoContents]->(repo:GH_Repository)-[:GH_HasSecret]->(:GH_RepoSecret|:GH_OrgSecret)`
 
@@ -72,7 +72,9 @@ Govern *who is authorized* to push to matching branches. They are an access cont
 
 Push-gate controls are bypassed by `push_protected_branch`, admin access, and `pushAllowances`. They are **NOT** enforced by `enforce_admins`.
 
-<Warning>A common misconfiguration is enabling `enforce_admins` and assuming all protections are enforced. In reality, `enforce_admins` only enforces merge-gate controls. Admin users and users with `push_protected_branch` can still bypass push restrictions regardless of the `enforce_admins` setting.</Warning>
+<Warning>
+  A common misconfiguration is enabling `enforce_admins` and assuming all protections are enforced. In reality, `enforce_admins` only enforces merge-gate controls. Admin users and users with `push_protected_branch` can still bypass push restrictions regardless of the `enforce_admins` setting.
+</Warning>
 
 ## Bypass Mechanisms
 
@@ -216,8 +218,8 @@ N/T = Not tested (not applicable to that control type)
 The attack requires creating a new branch. This is only blocked when **all** of the following are true:
 
 1. A [GH_BranchProtectionRule](/opengraph/extensions/github/nodes/gh_branchprotectionrule) exists with `pattern` = `*`
-2. `push_restrictions` = `true`
-3. `blocks_creations` = `true`
+1. `push_restrictions` = `true`
+1. `blocks_creations` = `true`
 
 **However**, even with this control in place, the following actors can still exfiltrate secrets:
 
