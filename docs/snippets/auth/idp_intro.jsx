@@ -8,7 +8,7 @@ export const IDPIntro = ({ auth_mode }) => {
   const label = isOIDC ? 'OIDC' : 'SAML';
 
   return (
-    <Check>
+    <Check title="Tip">
       See <a href={href}>{label} in BloodHound</a> for order of operations, general {label} setup, and user configuration in BloodHound.
     </Check>
   );

@@ -17,7 +17,7 @@ Use this guide when adding or changing Mintlify components or page layout.
 
 ## Use built-in components
 
-- Use typed callouts such as `<Note>`, `<Warning>`, `<Info>`, `<Check>`, and `<Danger>`, or use `<Callout>` for custom icons and colors. Use only properties supported by the selected component. Do not use `<Tip>` or `<CardGroup>`; theme version 2 removed them in favor of `<Check>` and `<Columns>`.
+- Use typed callouts such as `<Note>`, `<Warning>`, `<Info>`, `<Check>`, and `<Danger>`, or use `<Callout>` for custom icons and colors. Use only properties supported by the selected component. Do not use `<Tip>` or `<CardGroup>`; theme version 2 removed them in favor of `<Check>` and `<Columns>`. For a tip, use `<Check title="Tip">`.
 - Use `<Steps>` with child `<Step title="...">` components for sequential tasks. Split procedures longer than 10 steps into logical groups with separate `<Steps>` blocks.
 - Use `<Tabs>` with child `<Tab title="...">` components for genuinely alternative workflows, platform versions, or language examples. Do not hide required sequential actions in tabs.
 - Use `<Accordion>` and `<AccordionGroup>` for optional details and progressive disclosure, not for essential steps.
