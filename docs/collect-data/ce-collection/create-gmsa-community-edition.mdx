@@ -25,9 +25,12 @@ Grant collection permissions directly to the SharpHound gMSA account. There are 
 - **Method 1**: Explicitly make the SharpHound gMSA account a member of the local `Administrators` group on in-scope computers.
 - **Method 2**: Grant the SharpHound gMSA account the least-privilege permission set described in [Least-Privileged Collection](/collect-data/enterprise-collection/least-privileged-collection).
 
-<Warning>The SharpHound collection service account does not require `Domain Admin` membership. `Domain Admins` receives local administrator access on domain-joined computers by default, but that is implicit access and the `Domain Admins` membership gives many other unnecessary permissions. Use explicit local administrator assignment or least-privilege delegation instead.</Warning>
+<Warning>
+  The SharpHound collection service account does not require `Domain Admin` membership. `Domain Admins` receives local administrator access on domain-joined computers by default, but that is implicit access and the `Domain Admins` membership gives many other unnecessary permissions. Use explicit local administrator assignment or least-privilege delegation instead.
+</Warning>
 
 #### Implement gMSA account protections
+
 After granting collection permissions, consider additional protections for the gMSA account. We highly recommend membership in the `Protected Users` group.
 
 See [SharpHound Enterprise Service Hardening](/manage-bloodhound/securing-bloodhound-and-collectors/sharphound-hardening) to learn about protections you can implement to prevent the SharpHound gMSA account from being compromised and leveraged by an attacker.
@@ -42,67 +45,70 @@ To create the script on the server where the scheduled task should run:
 
 1. Create these three directories:
 
-    - `C:\Program Files\SharpHound`
-    - `C:\Program Files\SharpHound\Results`, and grant the gMSA service account Modify permissions on files within.
-    - `C:\Program Files\SharpHound\Logs`, and grant the gMSA service account Modify permissions on files within.
+   - `C:\Program Files\SharpHound`
+   - `C:\Program Files\SharpHound\Results`, and grant the gMSA service account Modify permissions on files within.
+   - `C:\Program Files\SharpHound\Logs`, and grant the gMSA service account Modify permissions on files within.
 
-    Run the code block below, or create the directories and ACLs manually. The code block creates `C:\Program Files\SharpHound` implicitly as a parent of the children.
+   Run the code block below, or create the directories and ACLs manually. The code block creates `C:\Program Files\SharpHound` implicitly as a parent of the children.
 
-    ```powershell
-    $account = "$($env:USERDOMAIN)\t0_gMSA_SHS$"
-    $paths = @(
-        "C:\Program Files\SharpHound\Results",
-        "C:\Program Files\SharpHound\Logs"
-    )
+   ```powershell
+   $account = "$($env:USERDOMAIN)\t0_gMSA_SHS$"
+   $paths = @(
+       "C:\Program Files\SharpHound\Results",
+       "C:\Program Files\SharpHound\Logs"
+   )
 
-    foreach ($path in $paths) {
-        New-Item $path -ItemType Directory -Force
-        $acl = Get-Acl -Path $path
-        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(
+   foreach ($path in $paths) {
+       New-Item $path -ItemType Directory -Force
+       $acl = Get-Acl -Path $path
+       $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(
             $account,
             [System.Security.AccessControl.FileSystemRights]::Modify,
             [System.Security.AccessControl.InheritanceFlags]"ContainerInherit,ObjectInherit",
             [System.Security.AccessControl.PropagationFlags]::None,
             [System.Security.AccessControl.AccessControlType]::Allow
-        )
-        $acl.AddAccessRule($rule)
-        Set-Acl -Path $path -AclObject $acl
+       )
+       $acl.AddAccessRule($rule)
+       Set-Acl -Path $path -AclObject $acl
     }
     ```
 
-2. Copy the SharpHound CE executable to the `C:\Program Files\SharpHound` directory.
+1. Copy the SharpHound CE executable to the `C:\Program Files\SharpHound` directory.
 
-    <Tip>The SharpHound CE executable may need to be allowlisted or transferred as a password-protected zip file so that Microsoft Defender doesn't block it during the file transfer.</Tip>
+   <Tip>
+     The SharpHound CE executable may need to be allowlisted or transferred as a password-protected zip file so that Microsoft Defender doesn't block it during the file transfer.
+   </Tip>
 
-3. Create the PowerShell script `C:\Program Files\SharpHound\SharpHound_Collection.ps1` with the contents from the code block below.
+1. Create the PowerShell script `C:\Program Files\SharpHound\SharpHound_Collection.ps1` with the contents from the code block below.
 
-    The PowerShell script contains:
+   The PowerShell script contains:
 
-    - The relative path to the SharpHound executable
-    - The command line arguments that you want to pass to SharpHound
-    - Redirection of the console output to a log file
-    - Deletion of results that are older than 2 months
+   - The relative path to the SharpHound executable
+   - The command line arguments that you want to pass to SharpHound
+   - Redirection of the console output to a log file
+   - Deletion of results that are older than 2 months
 
-    ```powershell
-    $Results = ".\Results"
-    $Logs = ".\Logs"
-    $FileDateStamp = Get-Date -Format FileDateTime
+   ```powershell
+   $Results = ".\Results"
+   $Logs = ".\Logs"
+   $FileDateStamp = Get-Date -Format FileDateTime
 
-    & ".\SharpHound.exe" --collectionmethods all --outputdirectory $Results *> "$Logs\$FileDateStamp.log"
+   & ".\SharpHound.exe" --collectionmethods all --outputdirectory $Results *> "$Logs\$FileDateStamp.log"
 
-    #Delete results older than 2 months
-    Get-ChildItem $Results -Recurse -Force -ea 0 |
-    ? {!$_.PsIsContainer -and $_.LastWriteTime -lt (Get-Date).AddDays(-60)} |
-    ForEach-Object {
-        $_ | Remove-Item -Force
-        $_.FullName | Out-File "$Logs\$FileDateStamp-deletedlog.txt"
-    }
-    ```
+   #Delete results older than 2 months
+   Get-ChildItem $Results -Recurse -Force -ea 0 |
+   ? {!$_.PsIsContainer -and $_.LastWriteTime -lt (Get-Date).AddDays(-60)} |
+   ForEach-Object {
+       $_ | Remove-Item -Force
+       $_.FullName | Out-File "$Logs\$FileDateStamp-deletedlog.txt"
+   }
+   ```
 
 The resulting directory structure should resemble:
-    <Frame>
-        <img src="/assets/sharphound-gmsa-directory-structure.png" alt=""/>
-    </Frame>
+
+<Frame>
+  <img src="/assets/sharphound-gmsa-directory-structure.png" alt=""/>
+</Frame>
 
 ### Create a scheduled task
 
@@ -112,58 +118,60 @@ To create the scheduled task with PowerShell:
 
 1. Run these PowerShell commands, modifying files names and domain names as necessary:
 
-    ```powershell
-    $arg = '-ExecutionPolicy ByPass -NoProfile -File ".\SharpHound_Collection.ps1"'
-    $ta = New-ScheduledTaskAction -Execute C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -Argument $arg -WorkingDirectory "C:\Program Files\SharpHound"
-    $tt = New-ScheduledTaskTrigger -At 9:00 -Weekly -DaysOfWeek Monday
-    $ap = New-ScheduledTaskPrincipal -UserID "$($env:USERDOMAIN)\t0_gMSA_SHS$" -LogonType Password -RunLevel Highest
-    Register-ScheduledTask SharpHoundCollection -Action $ta -Trigger $tt -Principal $ap
-    ```
+   ```powershell
+   $arg = '-ExecutionPolicy ByPass -NoProfile -File ".\SharpHound_Collection.ps1"'
+   $ta = New-ScheduledTaskAction -Execute C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -Argument $arg -WorkingDirectory "C:\Program Files\SharpHound"
+   $tt = New-ScheduledTaskTrigger -At 9:00 -Weekly -DaysOfWeek Monday
+   $ap = New-ScheduledTaskPrincipal -UserID "$($env:USERDOMAIN)\t0_gMSA_SHS$" -LogonType Password -RunLevel Highest
+   Register-ScheduledTask SharpHoundCollection -Action $ta -Trigger $tt -Principal $ap
+   ```
 
-2. After refreshing the Scheduled Tasks MMC, you should see the newly created scheduled task that runs as the gMSA account.
+1. After refreshing the Scheduled Tasks MMC, you should see the newly created scheduled task that runs as the gMSA account.
 
- <Frame>
-        <img src="/assets/sharphound-gmsa-powershell-created-task.png" alt=""/>
- </Frame>
+   <Frame>
+     <img src="/assets/sharphound-gmsa-powershell-created-task.png" alt=""/>
+    </Frame>
 
 To create the scheduled task with the GUI:
 
 1. Open the Scheduled Tasks MSC on the SharpHound server and create a scheduled task. In the example shown below, the scheduled task name is SharpHound.
 
-     <Frame>
-        <img src="/assets/sharphound-gmsa-gui-created-task.png" alt=""/>
-    </Frame>
+   <Frame>
+     <img src="/assets/sharphound-gmsa-gui-created-task.png" alt=""/>
+   </Frame>
 
-2. Configure the scheduled task to run on the desired schedule.
-3. Configure the scheduled task with this **Action**:
+1. Configure the scheduled task to run on the desired schedule.
+1. Configure the scheduled task with this **Action**:
 
-    -  **Program / script**: `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
-    - **Arguments**: `-ExecutionPolicy ByPass -NoProfile -File ".\SharpHound_Collection.ps1"`
-    - **Start in**: `C:\Program Files\SharpHound`
+   - **Program / script**: `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+   - **Arguments**: `-ExecutionPolicy ByPass -NoProfile -File ".\SharpHound_Collection.ps1"`
+   - **Start in**: `C:\Program Files\SharpHound`
 
-4. Click **OK** on the **Edit Action**.
-5. Leave the default run-account selection for now — you'll change it to the gMSA in a later step.
-6. Click **OK** on the scheduled task to complete the creation.
-7. Provide the password for the standard user account when prompted and click **OK**. At this point you should see the scheduled task setup to run using the user account you previously configured.
+1. Click **OK** on the **Edit Action**.
+1. Leave the default run-account selection for now — you'll change it to the gMSA in a later step.
+1. Click **OK** on the scheduled task to complete the creation.
+1. Provide the password for the standard user account when prompted and click **OK**. At this point you should see the scheduled task setup to run using the user account you previously configured.
 
-     <Frame>
-        <img src="/assets/sharphound-gmsa-gui-task-setup.png" alt=""/>
-    </Frame>
+   <Frame>
+     <img src="/assets/sharphound-gmsa-gui-task-setup.png" alt=""/>
+   </Frame>
 
-8. Modify the scheduled task to run as the gMSA account with PowerShell:
-    - Option A: `schtasks`
+1. Modify the scheduled task to run as the gMSA account with PowerShell:
 
-        ```powershell
-        schtasks /change /TN \SharpHound /RU "$($env:USERDOMAIN)\t0_gMSA_SHS$" /RP
-        ```
-    - Option B: `New-ScheduledTaskPrincipal`
+   - Option A: `schtasks`
 
-        ```powershell
-        $principal = New-ScheduledTaskPrincipal -UserID "$($env:USERDOMAIN)\t0_gMSA_SHS$" -LogonType Password -RunLevel Highest
-        Set-ScheduledTask -TaskName SharpHound -Principal $principal
-        ```
+     ```powershell
+     schtasks /change /TN \SharpHound /RU "$($env:USERDOMAIN)\t0_gMSA_SHS$" /RP
+     ```
 
-9. You should see a message stating that command was successful. If you open the scheduled task you should see that the account it will run as is the gMSA account.
+   - Option B: `New-ScheduledTaskPrincipal`
+
+     ```powershell
+     $principal = New-ScheduledTaskPrincipal -UserID "$($env:USERDOMAIN)\t0_gMSA_SHS$" -LogonType Password -RunLevel Highest
+     Set-ScheduledTask -TaskName SharpHound -Principal $principal
+     ```
+
+1. You should see a message stating that command was successful. If you open the scheduled task you should see that the account it will run as is the gMSA account.
 
 ### Test the SharpHound scheduled task
 
@@ -171,5 +179,5 @@ To test the scheduled task running as the gMSA account, right click on the sched
 
 When completed, a zip file should appear in `C:\Program Files\SharpHound\Results\`, and a log file in `C:\Program Files\SharpHound\Logs\`.
 
-----
+---
 <Check><Icon icon="heart" iconType="solid" /> Thank you to [@robertstrom](https://github.com/robertstrom) for your contribution and permission in modifying your [original docs](https://github.com/robertstrom/SharphoundgMSA/tree/main) for inclusion in BloodHound's documentation for other users!</Check>
