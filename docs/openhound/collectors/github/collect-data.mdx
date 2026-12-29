@@ -164,6 +164,27 @@ SOURCES__GITHUB__GRAPHQL_URL=https://ghe.example/api/graphql
   GitHub App authentication and secret scanning PAT validation use the configured REST endpoint instead of assuming GitHub.com, so existing GitHub.com configurations continue to work without changes.
 </Note>
 
+## Tune GraphQL repository queries
+
+The collector queries repository metadata and branches with GraphQL. In organizations with many repositories or branches, these queries can time out. Use the following settings in the `[sources.github]` section of `config.toml`, or as environment variables, to make each query smaller. These settings require openhound-github 0.24.1 or later.
+
+| Setting | Default | Description | Environment Variable |
+|---------|---------|-------------|----------------------|
+| `graphql_repository_batch_size` | `50` | Repositories per GraphQL request, from 1 through 100. | `SOURCES__GITHUB__GRAPHQL_REPOSITORY_BATCH_SIZE` |
+| `graphql_initial_branch_count` | `50` | Branches fetched per repository in the initial query, from 1 through 100. | `SOURCES__GITHUB__GRAPHQL_INITIAL_BRANCH_COUNT` |
+
+```toml title="~/.dlt/config_github.toml"
+[sources.github]
+graphql_repository_batch_size = 50
+graphql_initial_branch_count = 10
+```
+
+Start with the defaults. If initial repository queries repeatedly time out or need splitting, try `25` or `10` for `graphql_initial_branch_count`, particularly when many repositories have numerous branches.
+
+`graphql_initial_branch_count` changes only the size of the initial query, not the total number of branches collected. The collector fetches the remaining branches in pages of 100. Smaller values reduce query payloads but add requests for the remaining branches.
+
+When a gateway failure affects a batch of more than 25 repositories, the collector splits the batch and retries. The collector logs repositories it cannot resolve and continues with the remaining batches.
+
 ## Running OpenHound and Collecting Data
 
 <RunAndCollect source="GitHub" env="organization or enterprise account" />

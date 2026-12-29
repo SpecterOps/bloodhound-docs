@@ -147,6 +147,12 @@ For organizations with thousands of repositories, a full collection can take sev
 - Enterprise self-hosted runner collection requires a classic PAT from an Enterprise Owner with the `manage_runners:enterprise` scope, configured as `pat_token`.
 - Confirm self-hosted runners are registered at the enterprise level.
 
+### No Branch Ruleset Nodes
+
+- Branch ruleset collection requires openhound-github 0.25.2 or later.
+- Recollect the data and update the GitHub extension schema in BloodHound. Collections made with earlier collector versions do not include rulesets.
+- GitHub can hide ruleset bypass actors depending on the credential's permissions. In that case, the ruleset records only the number of bypass actors in its `bypass_actor_count` property.
+
 ## BloodHound Import Issues
 
 ### Nodes or Edges Not Appearing
@@ -154,6 +160,31 @@ For organizations with thousands of repositories, a full collection can take sev
 - Ensure you are using a BloodHound version that supports OpenGraph extensions.
 - Check BloodHound logs for import errors.
 - Verify the JSON structure matches the expected format.
+
+### Duplicate Deploy Key Nodes After Upgrading
+
+Starting with openhound-github 0.25.2, the collector derives each deploy key's object ID from the repository database ID and the deploy key ID. New deploy key object IDs start with `GH_DK_`. Because imports are additive, BloodHound can show legacy `GH_DeployKey` nodes next to their replacements. The collector does not create aliases for the old object IDs, so update saved queries and external references that use a legacy object ID to the corresponding `GH_DK_` ID.
+
+To replace the legacy deploy key nodes:
+
+<Steps>
+  <Step title="Pause GitHub collection">
+    Pause scheduled GitHub jobs and wait for active imports and analysis to finish. Keep the previous complete GitHub export so you can roll back.
+  </Step>
+  <Step title="Delete GitHub data">
+    On the **Administration** > **Database Management** page, delete the data for the `GitHub` source only. This removes GitHub data for every GitHub environment in BloodHound. Wait for the deletion to finish.
+  </Step>
+  <Step title="Import complete GitHub data">
+    Import a complete export from the updated collector, or recollect every affected GitHub environment. Wait for ingest and analysis to finish.
+  </Step>
+  <Step title="Verify the deploy keys">
+    In Cypher search, find `GH_DeployKey` nodes by their `repository_id` and `github_id` properties for a few keys from the export. Confirm that each key has exactly one node with the new `objectid` and that the old `objectid` is absent. Then resume scheduled jobs.
+  </Step>
+</Steps>
+
+If an import is interrupted, wait for the failed or canceled job to settle, then repeat the deletion and import the complete export again. To roll back, use the same process to import the saved previous export, and then resume jobs with the previous collector version.
+
+Recollect to generate branch capability edges from deploy keys. Collections made with earlier collector versions still provide the deploy key inventory.
 
 ## Getting Help
 
