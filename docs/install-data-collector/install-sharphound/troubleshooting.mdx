@@ -11,12 +11,14 @@ This article can assist in troubleshooting why a local collection is not success
 Azure VM identity collection runs during Enterprise Local Groups collection. SharpHound reads `HKLM\SOFTWARE\Microsoft\Windows Azure\VmId` from each Computer target and writes a successful value to the Computer object's `azvmid` property in lowercase. It tries WMI first and Remote Registry as a fallback, so this operation can require access to `135/TCP` or `445/TCP` when the job collects Local Groups.
 
 ## Computer status logfile
+
 The computer status logfile, named `compstatus.csv` contains information about the collection results for each system in the collection's scope.
 
-* SharpHound Enterprise: Generates one `compstatus.csv` per collection job that emits computer status events, including Local Groups jobs that attempt Azure VM identity collection, and stores it within the `log_archive` directory on the SharpHound Enterprise server. The default location for this is `%APPDATA%\\Roaming\\BloodHound Enterprise` - that is, App Data for the service account running the SharpHound Enterprise service. However, you may override this location within `settings.json`, see [SharpHound Enterprise Local Configuration](/install-data-collector/install-sharphound/local-configuration).
+* **SharpHound Enterprise**: Generates one `compstatus.csv` per collection job that emits computer status events, including Local Groups jobs that attempt Azure VM identity collection, and stores it within the `log_archive` directory on the SharpHound Enterprise server.
 
+  The default location for this is `%APPDATA%\\Roaming\\BloodHound Enterprise` - that is, App Data for the service account running the SharpHound Enterprise service. However, you may override this location within `settings.json`, see [SharpHound Enterprise Local Configuration](/install-data-collector/install-sharphound/local-configuration).
 
-* SharpHound Community Edition: Will generate `compstatus.csv` when run with the `DumpComputerStatus` flag.
+* **SharpHound Community Edition**: Will generate `compstatus.csv` when run with the `DumpComputerStatus` flag.
 
 ## Analyzing compstatus.csv
 
@@ -25,7 +27,8 @@ The first step in troubleshooting local collection issues is by identifying and 
 BloodHound Enterprise customers can reach out to their Technical Account Manager (TAM) for support in this analysis.
 
 Alternatively, you may do your own troubleshooting by utilizing the below example PowerShell commands and the process described below the code block.
-```json
+
+```powershell
 ### Import data and get uniques without sorting them
 $stats_file = Import-Csv -Path 'FILE_PATH_HERE' | Group-Object ComputerName, Task, Status, IPAddress | ForEach-Object { $_.Group[0] }
 
@@ -55,7 +58,9 @@ First, SharpHound queries a Domain Controller to list every enabled computer obj
 
 ### Azure VM identity
 
-For each Computer object in an Enterprise Local Groups collection, SharpHound attempts the Azure registry read. Strategy failures can appear in `compstatus.csv` with task names such as `ReadAzureRegistryData - DotNetWmiRegistryStrategy` or `ReadAzureRegistryData - RemoteRegistryStrategy`. A completed registry operation with no `VmId` value is not a collection failure, but it does not provide a usable `azvmid`. If both strategies fail, collection continues without a usable Azure VM identifier; inspect the collector log and the status entries for the underlying access or connectivity error.
+For each Computer object in an Enterprise Local Groups collection, SharpHound attempts the Azure registry read. Strategy failures can appear in `compstatus.csv` with task names such as `ReadAzureRegistryData - DotNetWmiRegistryStrategy` or `ReadAzureRegistryData - RemoteRegistryStrategy`.
+
+A completed registry operation with no `VmId` value is not a collection failure, but it does not provide a usable `azvmid`. If both strategies fail, collection continues without a usable Azure VM identifier; inspect the collector log and the status entries for the underlying access or connectivity error.
 
 ### ComputerAvailability
 
@@ -67,38 +72,59 @@ If the system is not a Windows OS, SharpHound will not perform additional checks
 
 * If a system fails this check, `compstatus.csv` will contain a line for the system with the result `Task = ComputerAvailability` and `Status = NonWindowsOS`.
 
-
 * If a Windows system is incorrectly marked with `NonWindowsOS`; ensure that the system's AD computer object attribute `[operatingSystem](https://learn.microsoft.com/en-us/windows/win32/adschema/a-operatingsystem)` is set to a string representing a Windows OS.
 
 If the system is a Windows OS, SharpHound proceeds with the next set of checks:
 
-1.  Check if the system has changed it's password within the duration set for `ComputerPasswordResetWindow` in SharpHound's `settings.json`.
-    * If a system fails this check, `compstatus.csv` will contain a line for the system with the result `Task = ComputerAvailability` and `Status = PwdLastSetOutOfRange`.
-    * If an active system is incorrectly marked with `PwdLastSetOutOfRange`, try one of the following:
-        * Ensure that the `ComputerPasswordResetWindow` key in SharpHound's `settings.json` has a value corresponding to the computer's security policy `[Domain member: Maximum machine account password age](https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/domain-member-maximum-machine-account-password-age)`. By default this value is 60 days. A description of the `ComputerPasswordResetWindow` value is found the article [SharpHound Enterprise Local Configuration](/install-data-collector/install-sharphound/local-configuration).
-        * Ensure that the system's password is changing as expected: Confirm that the system's AD computer object attribute `[pwdLastSet](https://learn.microsoft.com/en-us/windows/win32/adschema/a-pwdlastset)` has been changed within the period defined in the computer's security policy `Domain member: Maximum machine account password age`
-2.  Check if the system has TCP port 445 (SMB) open.
-    * If a system fails this check, `compstatus.csv` will contain a line for the system with the result `Task = ComputerAvailability` and `Status = PortNotOpen`.
-    * If an active system is incorrectly marked with `PortNotOpen`, try one of the following:
-        * Ensure that the system running SharpHound can reach the system checked on TCP port 445.
-            From the SharpHound system, run:
-```json
-    Test-NetConnection -ComputerName <HOST> -Port 445
-```
-            (replace `<HOST>` with the system's DNS name as seen in `compstatus.csv`).
-        * Ensure that the system running SharpHound can reach the system checked on TCP port 445 **within 500ms**.
-            From the SharpHound system, run:
-```json
-    Measure-Command { Test-NetConnection -ComputerName <HOST> -Port 445 }
-```
-            (replace `<HOST>` with the system's DNS name as seen in `compstatus.csv`).
-        * Ensure that the system's DNS name found in `compstatus.csv` can be resolved, and matches the system's DNS name in Active Directory.
-            From the SharpHound system, check the name can be resolved by running:
-```json
-    Resolve-DnsName -Name <HOST>
-```
-            (replace `<HOST>` with the system's DNS name as seen in `compstatus.csv`).
-        * Ensure that a network layer above TCP (e.g., SMB) is not being blocked by a security solution, such as an IDPS.
+1. Check if the system has changed it's password within the duration set for `ComputerPasswordResetWindow` in SharpHound's `settings.json`.
+
+   * If a system fails this check, `compstatus.csv` will contain a line for the system with the result `Task = ComputerAvailability` and `Status = PwdLastSetOutOfRange`.
+
+   * If an active system is incorrectly marked with `PwdLastSetOutOfRange`, try one of the following:
+
+     * Ensure that the `ComputerPasswordResetWindow` key in SharpHound's `settings.json` has a value corresponding to the computer's security policy [Domain member: Maximum machine account password age](https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/domain-member-maximum-machine-account-password-age).
+     
+       By default this value is 60 days. A description of the `ComputerPasswordResetWindow` value is found the article [SharpHound Enterprise Local Configuration](/install-data-collector/install-sharphound/local-configuration).
+
+     * Ensure that the system's password is changing as expected: Confirm that the system's AD computer object attribute [`pwdLastSet`](https://learn.microsoft.com/en-us/windows/win32/adschema/a-pwdlastset) has been changed within the period defined in the computer's security policy [Domain member: Maximum machine account password age](https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/domain-member-maximum-machine-account-password-age)
+
+1. Check if the system has TCP port 445 (SMB) open.
+
+   * If a system fails this check, `compstatus.csv` will contain a line for the system with the result `Task = ComputerAvailability` and `Status = PortNotOpen`.
+
+   * If an active system is incorrectly marked with `PortNotOpen`, try one of the following:
+
+     * Ensure that the system running SharpHound can reach the system checked on TCP port 445.
+
+       From the SharpHound system, run:
+
+       ```powershell
+       Test-NetConnection -ComputerName <HOST> -Port 445
+       ```
+
+       Replace `<HOST>` with the system's DNS name as seen in `compstatus.csv`.
+
+     * Ensure that the system running SharpHound can reach the system checked on TCP port 445 **within 500ms**.
+
+       From the SharpHound system, run:
+
+       ```powershell
+       Measure-Command { Test-NetConnection -ComputerName <HOST> -Port 445 }
+       ```
+
+       Replace `<HOST>` with the system's DNS name as seen in `compstatus.csv`.
+
+     * Ensure that the system's DNS name found in `compstatus.csv` can be resolved, and matches the system's DNS name in Active Directory.
+
+       From the SharpHound system, check the name can be resolved by running:
+
+       ```powershell
+       Resolve-DnsName -Name <HOST>
+       ```
+
+       Replace `<HOST>` with the system's DNS name as seen in `compstatus.csv`.
+
+     * Ensure that a network layer above TCP (e.g., SMB) is not being blocked by a security solution, such as an IDPS.
 
 After these steps, if the system is not available, no further collection attempts are made.
 
@@ -110,36 +136,46 @@ Next, SharpHound will start the actual collection of Sessions and/or Local Group
 
 This collection gathers two types of data points:
 
-1.  Local group memberships
-2.  User Rights Assignment
+1. Local group memberships
 
-**Local group memberships**
+1. User Rights Assignment
+
+#### Local group memberships
 
 First, SharpHound connects via RPC with `SamConnect`.
 
 * If unsuccessful, `compstatus.csv` will contain a line for the system with the result `Task = SamConnect` and a status depending on the error type.
-    * `Status = -1073610725` means SharpHound account is not in the system's local administrators group.
-    * `Status = StatusRpcServerUnavailable` means SharpHound cannot access RPC or SMB on the system. Ensure that the system running SharpHound can reach the system checked on SMB.
+
+  * `Status = -1073610725` means SharpHound account is not in the system's local administrators group.
+
+  * `Status = StatusRpcServerUnavailable` means SharpHound cannot access RPC or SMB on the system. Ensure that the system running SharpHound can reach the system checked on SMB.
+
 * If successful, SharpHound continues with the method `GetMembersInAlias` as detailed below.
 
 Next, SharpHound connects via RPC with `GetMembersInAlias`.
 
 * If unsuccessful, `compstatus.csv` will contain a line for the system with the result `Task = GetMembersInAlias` and a status depending on the error type.
+
 * If successful `compstatus.csv` will contain one line per computer in system with the result `Task = GetMembersInAlias - <LOCAL GROUP NAME>` and "Status = Success'
 
-**User Rights Assignment**
+#### User Rights Assignment
 
 First, SharpHound connects via RPC with `LSAOpenPolicy`.
 
 * If unsuccessful, `compstatus.csv` will contain a line for the system with the result `Task = LSAOpenPolicy` and a status depending on the error type.
-    * `Status = StatusRpcServerUnavailable` means SharpHound cannot access RPC or SMB on the system. Ensure that the system running SharpHound can reach the system via SMB.
-    * `Status = StatusAccessDenied` means SharpHound account is not in the system's local administrators group.
+
+  * `Status = StatusRpcServerUnavailable` means SharpHound cannot access RPC or SMB on the system. Ensure that the system running SharpHound can reach the system via SMB.
+
+  * `Status = StatusAccessDenied` means SharpHound account is not in the system's local administrators group.
+
 * If successful, SharpHound continues with the method `LSAEnumerateAccountsWithUserRight` as detailed below.
 
-Next, sharpHound connects via RPC with `LSAEnumerateAccountsWithUserRight`.
+Next, SharpHound connects via RPC with `LSAEnumerateAccountsWithUserRight`.
 
 * If unsuccessful, `compstatus.csv` will contain a line for the system with the result `Task = LSAEnumerateAccountsWithUserRight` and a status depending on the error type.
-    * `Status = StatusAccessDenied` means SharpHound account is not in the Local Administrators group.
+
+  * `Status = StatusAccessDenied` means SharpHound account is not in the Local Administrators group.
+
 * If successful, `compstatus.csv` will contain one line per local group in system with the result `Task = LSAEnumerateAccountsWithUserRight` and "Status = Success'
 
 ### Sessions
@@ -147,7 +183,9 @@ Next, sharpHound connects via RPC with `LSAEnumerateAccountsWithUserRight`.
 This collection gathers logon sessions via RPC with `NetWkstaUserEnum`.
 
 * If unsuccessful, `compstatus.csv` will contain a line for the system with the result `Task = NetWkstaUserEnum` and a status depending on the error type.
-    * `Status = ErrorAccessDenied` means SharpHound account is not in the Local Administrators group.
-    * `Status = 53` means SharpHound cannot access RPC or SMB on the system. Ensure that the system running SharpHound can reach the system via SMB.
-* If successful `compstatus.csv` will contain one line per local group with the result `Task = NetWkstaUserEnum` and "Status = Success'
 
+  * `Status = ErrorAccessDenied` means SharpHound account is not in the Local Administrators group.
+
+  * `Status = 53` means SharpHound cannot access RPC or SMB on the system. Ensure that the system running SharpHound can reach the system via SMB.
+
+* If successful `compstatus.csv` will contain one line per local group with the result `Task = NetWkstaUserEnum` and "Status = Success'

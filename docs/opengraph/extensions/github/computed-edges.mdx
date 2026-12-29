@@ -153,9 +153,9 @@ For each repository and each write-capable role, evaluates whether the role's pe
 **GH_CanWriteBranch:** Evaluates the merge gate and push gate for each branch using only the role's permissions:
 
 1. Look up the protecting BPR (if any)
-2. Evaluate the merge gate — blocked unless bypassed by admin or `bypass_branch_protection` (both suppressed by `enforce_admins`)
-3. Evaluate the push gate — blocked unless bypassed by admin or `push_protected_branch` (neither affected by `enforce_admins`)
-4. Branch is accessible only if both gates pass
+1. Evaluate the merge gate — blocked unless bypassed by admin or `bypass_branch_protection` (both suppressed by `enforce_admins`)
+1. Evaluate the push gate — blocked unless bypassed by admin or `push_protected_branch` (neither affected by `enforce_admins`)
+1. Branch is accessible only if both gates pass
 
 #### Phase 3b: Per-Actor Allowance Delta
 
@@ -164,9 +164,9 @@ Per-rule allowances (`pushAllowances`, `bypassPullRequestAllowances`) are actor-
 For each actor in any per-rule allowance on a repository:
 
 1. **Compute covered branches:** Union of role-accessible branches across all leaf roles the actor reaches
-2. **Prerequisite check:** The actor must have write access (via their role) to the repo. Allowances don't grant write access — they only modify which branches a writer can push to
-3. **GH_CanCreateBranch delta:** If a wildcard blocking BPR exists and the actor's role doesn't grant `GH_CanCreateBranch`, check if the actor is in `pushAllowances` for the wildcard BPR. If so, emit `actor → repo` (reason: `push_allowance`)
-4. **GH_CanWriteBranch delta:** For each branch not covered by the actor's role, re-evaluate both gates considering the actor's allowance memberships. If both gates pass, emit `actor → branch`
+1. **Prerequisite check:** The actor must have write access (via their role) to the repo. Allowances don't grant write access — they only modify which branches a writer can push to
+1. **GH_CanCreateBranch delta:** If a wildcard blocking BPR exists and the actor's role doesn't grant `GH_CanCreateBranch`, check if the actor is in `pushAllowances` for the wildcard BPR. If so, emit `actor → repo` (reason: `push_allowance`)
+1. **GH_CanWriteBranch delta:** For each branch not covered by the actor's role, re-evaluate both gates considering the actor's allowance memberships. If both gates pass, emit `actor → branch`
 
 ### Edge Deduplication
 
@@ -175,13 +175,15 @@ An `$emittedEdges` hashtable keyed by `"startId|endId|kind"` prevents duplicate 
 ### Graph Traversal Paths
 
 **Role-level (common case):**
-```
+
+```text
 User → GH_HasRole → RepoRole → GH_CanWriteBranch → Branch
 User → GH_HasRole → OrgRole → GH_HasBaseRole → ... → RepoRole → GH_CanWriteBranch → Branch
 ```
 
 **Per-actor allowance delta:**
-```
+
+```text
 User → GH_CanWriteBranch → Branch
 Team → GH_CanWriteBranch → Branch
 ```
@@ -232,22 +234,23 @@ Constructs lookup structures from the raw node and edge collections.
 For each `GH_ViewSecretScanningAlerts` edge targeting a `GH_Organization`:
 
 1. Get the source role ID and target org ID
-2. Look up all alerts in that org
-3. For each alert: emit `GH_CanReadSecretScanningAlert` from the org role to the alert (reason: `org_role_permission`)
+1. Look up all alerts in that org
+1. For each alert: emit `GH_CanReadSecretScanningAlert` from the org role to the alert (reason: `org_role_permission`)
 
 #### Phase 3: Repo-Level Emission
 
 For each `GH_ViewSecretScanningAlerts` edge targeting a `GH_Repository`:
 
 1. Get the source role ID and target repo ID
-2. Look up all alerts in that repo
-3. For each alert: emit `GH_CanReadSecretScanningAlert` from the repo role to the alert (reason: `repo_role_permission`)
+1. Look up all alerts in that repo
+1. For each alert: emit `GH_CanReadSecretScanningAlert` from the repo role to the alert (reason: `repo_role_permission`)
 
 ### Security Significance
 
 This edge completes a critical attack path: an actor who can view secret scanning alerts gains access to the raw leaked secret values. When the leaked secret is a valid GitHub Personal Access Token (detected by the `GH_ValidToken` edge), the actor can impersonate the token owner and exercise all permissions granted to that token.
 
 **Complete attack path:**
-```
+
+```text
 User → GH_HasRole → OrgRole → GH_CanReadSecretScanningAlert → SecretScanningAlert → GH_ValidToken → CompromisedUser
 ```
