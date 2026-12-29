@@ -117,6 +117,35 @@ token = "<api-token>"
   We do not recommend this authentication method. However, if you decide to use it, keep the API token confidential.
 </Warning>
 
+## Estimate the node count
+
+Use the node count estimate to find out roughly how many nodes a full collection would add to BloodHound, without running one. This option requires a release of openhound-okta later than 0.15.0.
+
+Set the following parameter under `[sources.source.okta]` in `config.toml`, or use its environment variable:
+
+| Parameter Name | Environment Variable | Default | Description |
+| --- | --- | --- | --- |
+| `node_counts_only` | `SOURCES__SOURCE__OKTA__NODE_COUNTS_ONLY` | `false` | Collect only the resources that become nodes and print the estimated node count per node kind. |
+
+```toml title="config.toml"
+[sources.source.okta]
+node_counts_only = true
+```
+
+Then run the collect command from the OpenHound CLI:
+
+```bash
+openhound collect okta ./node-count
+```
+
+The collector prints the number of collected rows for each node kind that has any, followed by an `Estimated node count:` total. It skips group memberships, application user and group assignments, MFA factors, role assignments, resource set members, policy mappings, and identity provider users. Skipping them removes most of the collection time in large organizations. The estimate uses the same credentials and Okta permissions as a full collection.
+
+Keep the following limitations in mind:
+
+- The result is an estimate. Role assignment nodes are not counted, and identity providers that trust the same SAML issuer are each counted once.
+- The output directory holds a partial collection without the data that edges are built from. Do not convert it into a graph.
+- Do not enable `node_counts_only` for scheduled collection. Set it back to `false`, or remove it, before you run a full collection.
+
 ## Advanced Settings
 
 For guidance on large organizations, collection scope, and concurrency, see [Large Environment Settings](/openhound/collectors/okta/large-environment-settings).
