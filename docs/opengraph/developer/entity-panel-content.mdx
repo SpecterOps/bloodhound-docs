@@ -31,9 +31,9 @@ Each `info` object is a map of section identifiers to rendered sections. Use sta
 }
 ```
 
-<Tip>
+<Check title="Tip">
   Draft your content in a Markdown editor, then convert it to a single-line JSON string before adding it to the `content` field. Encode newlines as escaped `\n` sequences. This workflow applies to both static and dynamic content.
-</Tip>
+</Check>
 
 <ResponseField name="info key" type="string">
   Stable section identifier. Must match `^[a-z0-9_-]{1,128}$`, which allows lowercase letters, numbers, hyphens, and underscores.
@@ -105,23 +105,23 @@ This guide is organized by authoring goal:
 
 The panel's section name, title, and position are static. Templates change the Markdown rendered inside a section; they do not create or remove accordion sections.
 
-<Tip>
+<Check title="Tip">
   **Best practice**
 
   Guard dynamic content before rendering it. See Guarding Dynamic Content.
-</Tip>
+</Check>
 
 ### Template expressions
 
 The simplest template expression evaluates a value and inserts the result into the Markdown. Expressions use Go `text/template` syntax and are enclosed in `{{` and `}}`:
 
-```markdown
+```markdown inline
 # {{ .Properties.name }}
 ```
 
 For a node whose `name` property is `Alice`, the rendered content is:
 
-```markdown
+```markdown inline
 # Alice
 ```
 
@@ -206,7 +206,7 @@ Use a direct property reference when the key is a normal identifier, such as `.P
 
 Use `get` when you need a string-based map lookup—for example, when a key contains punctuation or spaces, or when the key is stored in another template variable:
 
-```markdown
+```markdown inline
 {{ get .Properties "display-name" | default "Unknown" }}
 ```
 
@@ -236,19 +236,19 @@ Use pipelines for straightforward left-to-right transformations. A function rece
 
 Go template pipelines use `|` to pass the result of one command to the next command as its final argument:
 
-```markdown
+```markdown inline
 {{ .Properties.name | upper | default "Unknown" }}
 ```
 
 Functions with arguments can be used in pipelines. In Go templates, the result of the preceding command is appended as the final argument to the next command, so place fixed arguments before the piped value:
 
-```markdown
+```markdown inline
 {{ .Properties.name | replace " " "-" | default "Unknown" }}
 ```
 
 Here, `replace` receives its fixed arguments (`" "` and `"-"`) before the piped property value. If the piped value belongs in another position, use a direct function call and pipe its result instead. For example, `get` expects the map before the key:
 
-```markdown
+```markdown inline
 {{ get .Properties "display-name" | default "Unknown" }}
 ```
 
@@ -303,13 +303,13 @@ Use trimming deliberately. It can remove meaningful spacing that may be intended
 
 For example:
 
-```json
+```json inline
 Access: {{ .Properties.level }}
 ```
 
 Renders as `Access: admin`, while:
 
-```json
+```json inline
 Access:{{- .Properties.level }}
 ```
 
