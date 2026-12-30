@@ -1,0 +1,104 @@
+---
+title: Review Collection Health
+description: Use the BloodHound Enterprise Health page to check collector status, object counts, zone coverage, and Active Directory completeness after collection.
+---
+
+import FeatureFlagNote from "/snippets/feature-flag-so-managed.mdx";
+
+<img noZoom src="/assets/enterprise-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise only"/>
+
+<FeatureFlagNote />
+
+The Health page is not yet enabled for any environment.
+
+The **Health** page shows whether your BloodHound Enterprise collectors are running and what data they add to your database. Use it to find collectors that failed or stopped running, confirm that object counts change as expected, and check Active Directory collection completeness for an environment.
+
+When the Health page is enabled, it replaces the [Data Quality](/collect-data/data-quality) page under **Administration**. Links to the Data Quality page open the Health page instead.
+
+## Open the Health page
+
+In BloodHound Enterprise, go to **Administration** > **Health**.
+
+The page opens on the **By Extension** tab with **All Extensions** selected. The header, including the collection quality cards and the tabs, stays at the top of the page as you scroll.
+
+## Collection quality
+
+The top of the page summarizes the status of every [collector client](/collect-data/enterprise-collection/create-collector) and collection plan, based on its most recent run.
+
+| Card | Collectors it counts |
+|---|---|
+| **Healthy** | The most recent run completed successfully. |
+| **Warning** | The collector has never completed a run (**Unscheduled**), or its data is stale (**Stale**). |
+| **Error** | The most recent run failed. |
+
+BloodHound Enterprise marks a collector as **Stale** when its last completed run is older than your [data retention](/collect-data/enterprise-collection/data-retention) period, or when its next scheduled run falls after its collected data expires. If the retention period is not available, the **Warning** count shows as unavailable.
+
+To see which collectors a card counts, select **View Collectors** on that card. The drawer lists matching items in two tables, **Clients** and **Collectors**, with the **Started at** and **Completed at** time of the most recent run (in UTC) and a **Run Result** badge. Use the search field to filter both tables by name.
+
+## Summary metrics
+
+The cards below the collection quality cards summarize your tenant.
+
+| Card | What it shows |
+|---|---|
+| **Active Environments** | The number of environments available to you. |
+| **Active Extensions** | The number of installed [OpenGraph extensions](/opengraph/extensions/manage), with a trend over the last 30 days. |
+| **Total Objects Collected** | The total object count from the most recent collection, with a trend over the last 30 days. |
+| **Total Collectors** | The combined number of **Collection Plans** and **On-Prem Clients**. |
+| **Last Collection** | When the most recent collection completed and whether it succeeded. Shows **No collections yet** before the first run. |
+
+## Filter by extension or environment
+
+Use the tabs and the selector next to them to choose what the charts and tables below the header show.
+
+- **By Extension**: select **All Extensions** or a single extension.
+- **By Environment**: select **All Environments** or a single environment.
+
+Switching tabs resets the selector to all extensions or all environments.
+
+## Objects views
+
+The views available depend on your tab and selection.
+
+| View | When it appears | What it shows |
+|---|---|---|
+| **Objects by Extension** | **By Extension** tab with **All Extensions** selected | Object counts for the extensions you pin. |
+| **Objects by Environment** | **By Environment** tab with **All Environments** selected | Object counts for the environments you pin. |
+| **Objects Over Time by Extensions** or **Objects Over Time by Environment** | Same as the views above | Object count history for each pinned extension or environment. |
+| **Objects Over Time** | Always | **Total Objects** and **New Objects** for each collection over the last 30 days, for your current selection. |
+| **Objects Over Time by Type** | Always | Object count history for each pinned object type. |
+| **Objects by Zones** | Always | How objects are distributed across your [Privilege Zones](/analyze-data/privilege-zones/zones). |
+| **Objects by Type** | Always | Count, 30-day change, and share of the total for each object type. |
+
+### Pin items to a view
+
+The **Objects by Extension** and **Objects by Environment** tables show only the items you pin. Select **View All** to open the full list, search it, and pin up to eight items. The **Objects Over Time** charts by extension, environment, and type work the same way: select **Edit** or **View All** on a chart to choose which items it plots.
+
+BloodHound Enterprise saves your pins in your browser, so they persist between visits on the same browser.
+
+### Objects by Zones
+
+The **Objects by Zones** bar shows up to three zones individually, in zone order. Any additional zones are combined under **Other Zones**. Objects that are not in any zone appear as **Un-zoned**.
+
+Zone counts are not available for a single extension. When you select an extension on the **By Extension** tab, the view says so instead of showing counts.
+
+### Objects by Type
+
+The **Objects by Type** table lists each object type with **Items Collected**, **30D Change**, **Percent Change**, and **% of Total**. Use **Search Object Types** to filter the list.
+
+## Active Directory completeness
+
+When you select a single Active Directory environment on the **By Environment** tab, the page shows completeness for that environment's [privileged collection](/collect-data/enterprise-collection/privileged-collection).
+
+| Metric | What it measures |
+|---|---|
+| **Group Completeness** | The percentage of active computers that reported local group memberships when BloodHound queried them. |
+| **Session Completeness** | The percentage of active users that reported sessions when BloodHound queried them. |
+
+BloodHound considers enabled computers and users that logged on to the domain in the last 14 days to be active. Each metric shows the latest value and its change across recent collections.
+
+Completeness below 100% is common, because hosts can be offline or inaccessible during a collection. If completeness is lower than expected, review collector permissions, collector logs, and collection schedules.
+
+## Unavailable data
+
+If BloodHound Enterprise cannot load part of the page, that card or view shows a dash or a message such as **Count unavailable** instead of a value. The rest of the page stays available.
