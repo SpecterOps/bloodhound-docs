@@ -20,6 +20,18 @@ You can configure multiple SSO providers within your tenant if necessary. This p
 
 BloodHound requires HTTPS for OIDC. The issuer URL must use HTTPS, and so must the authorization, token, and signing key (JWKS) endpoints that your identity provider publishes in its discovery metadata. If an existing provider uses an HTTP issuer URL, users can't sign in with it until an administrator updates the issuer to an HTTPS URL.
 
+The issuer URL must also meet these requirements. BloodHound returns `400 Bad Request` and keeps the existing configuration when you save a provider whose issuer URL doesn't meet them:
+
+- It includes a hostname, and any port and tenant path that your identity provider uses.
+- It doesn't contain user information (`user@`), a query string (`?`), or a fragment (`#`).
+- Its hostname isn't `localhost` or a `.localhost` name, and it isn't a private, loopback, link-local, or other non-public IP address.
+
+When users sign in, BloodHound applies the same checks to the issuer, authorization, token, and signing key endpoints, and to every redirect. BloodHound also resolves each hostname and doesn't connect when any resolved address is a non-public IP address. Your identity provider must therefore be reachable at public IP addresses. An existing provider whose hostname resolves to a private address, such as a self-hosted identity provider on an internal network, stops working after you upgrade. Endpoints can use different hostnames than the issuer. The issuer in the ID token must exactly match the configured issuer URL.
+
+BloodHound connects to your identity provider directly and doesn't use a proxy set in the `HTTPS_PROXY` environment variable for OIDC requests.
+
+If sign-in fails, users see the message _SSO sign-in failed. Please contact your administrator._ The BloodHound server logs contain the details.
+
 ## Order of Operations
 
 You must configure OIDC in BloodHound in the following order:
