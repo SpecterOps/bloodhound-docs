@@ -1,0 +1,154 @@
+---
+title: Delete BloodHound data
+sidebarTitle: Database Management
+description: Use Database Management to permanently delete graph data, stale sessions, OpenGraph sources, and history from BloodHound.
+---
+
+<img noZoom src="/assets/enterprise-AND-community-edition-pill-tag.svg" alt="Applies to BloodHound Enterprise and CE"/>
+
+The **Database Management** page lets administrators delete data from BloodHound. You can remove the entire graph, or limit the deletion to one data source, stale session data, or history records.
+
+<Warning>
+  Deletion is permanent. You can't undo it or restore deleted data from the **Database Management** page. To get graph data back, you must collect or upload it again.
+</Warning>
+
+## When to delete data
+
+| Goal | Select |
+| --- | --- |
+| Remove a test upload, sample data, or bad data | The option for the affected data source, or **All graph data** |
+| Start over with an empty graph | **All graph data** |
+| Stop using an OpenGraph data source | The option for that data source |
+| Refresh session data | **HasSession edges** |
+| Clear the list of past file uploads | **File ingest log history** |
+| Reset object counts and collection quality trends | **Data quality history** |
+
+## Before you begin
+
+* Sign in with the `Administrator` role. Other roles, including `Power User`, can't use this page.
+* Wait for collection, file upload, and ingest jobs to finish. Deleting any graph data cancels active jobs.
+* Confirm that you can collect or upload the data again if you need it.
+
+<Warning>
+  Any graph deletion, including **HasSession edges** alone, cancels all active file ingest jobs and discards files that are waiting to be ingested. In BloodHound Enterprise, it also cancels all active collection jobs. This applies to jobs for every data source, not only the data you select.
+</Warning>
+
+## Deletion options
+
+Select one or more options. **All graph data** selects every graph data option under it.
+
+### Graph data
+
+Deleting a node also deletes every edge connected to it, including edges to nodes from other data sources.
+
+| Option | What it deletes |
+| --- | --- |
+| **All graph data** | All nodes and edges from every data source |
+| **Active Directory data** | Active Directory nodes and their edges |
+| **HasSession edges** | All [HasSession](/resources/edges/has-session) edges. Nodes and other edges remain. |
+| **Azure data** | Azure nodes and their edges |
+| **\<source\> data** | Nodes that belong to one OpenGraph data source, and their edges. BloodHound shows one option for each registered source. |
+| **Sourceless data** | Nodes that don't belong to any registered data source, and their edges |
+
+OpenGraph data source options come from [`source_kind`](/opengraph/developer/graph-data#data-source) values. If you delete an individual OpenGraph source, BloodHound also removes its registration, so the option no longer appears. Uploading data with the same `source_kind` registers it again. To list the registered sources, call `GET /api/v2/graphs/source_kinds`.
+
+<Warning>
+  **Sourceless data** can include data from several OpenGraph sources. If more than one integration uploads data without a `source_kind`, you can't delete their data separately with this option.
+</Warning>
+
+### History
+
+History options don't delete nodes or edges.
+
+| Option | What it deletes |
+| --- | --- |
+| **File ingest log history** | The records of past file ingest jobs on the **File Ingest** page |
+| **Data quality history** | The statistics behind the [Data Quality](/collect-data/data-quality) page. In BloodHound Enterprise, this includes session and local group completeness trends. New statistics appear after a later analysis. |
+
+## Delete data
+
+<Steps>
+  <Step title="Open Database Management">
+    Go to **Administration** > **Database Management**.
+  </Step>
+  <Step title="Select the data to delete">
+    Select the checkbox for each type of data that you want to remove.
+
+    <Frame>
+      ![A list of checkboxes for different types of data to delete](/images/manage/db-mgmt-options.png)
+    </Frame>
+  </Step>
+  <Step title="Confirm the deletion">
+    Click **Delete**. In the confirmation dialog, enter `Delete this environment data`, and then confirm.
+  </Step>
+</Steps>
+
+BloodHound displays a message that deletion is under way. This message means that BloodHound accepted the request, not that the deletion is complete.
+
+## What happens after you delete data
+
+BloodHound deletes history records immediately. Graph data deletion runs in the background:
+
+1. The request waits for the step that's already running, such as ingest of a batch of files or an analysis run, to finish.
+1. BloodHound cancels any jobs that are still active and discards files that are waiting to be ingested.
+1. BloodHound deletes the selected graph data. In BloodHound Enterprise, the [tenant status](/collect-data/enterprise-collection/monitor#tenant-status) shows **Purging**.
+1. BloodHound runs [analysis](/analyze-data/findings/analysis) to update the results based on the remaining data.
+
+The time required depends on the amount of data. Wait until deletion is complete before you start a collection or upload files. You can check progress with the [datapipe status API](/reference/datapipe/get-datapipe-status).
+
+<Warning>
+  Don't submit another graph deletion while one is waiting or running. BloodHound ignores the second request, even though the page reports that deletion is under way.
+</Warning>
+
+## Refresh session data
+
+A [HasSession](/resources/edges/has-session) edge records that a user had a session on a computer. A later collection that doesn't see the session doesn't remove the edge. Delete **HasSession** edges before you collect again when you want the graph to show only recently collected sessions.
+
+A single collection sees only the sessions that exist while it runs. After you delete **HasSession** edges, the graph can contain fewer sessions than before until more collections run.
+
+<Tabs>
+  <Tab title="BloodHound Enterprise">
+    When reconciliation and the base retention policy are enabled, BloodHound Enterprise removes **HasSession** edges after their [retention period](/collect-data/enterprise-collection/data-retention#retention-periods-and-last-seen) expires. The default period is three days. You usually don't need to delete them yourself unless you want to refresh session data immediately.
+
+    <Steps>
+      <Step title="Delete the session edges">
+        [Delete data](#delete-data) with only **HasSession edges** selected.
+      </Step>
+      <Step title="Wait for deletion to finish">
+        Confirm that the tenant status no longer shows **Purging**.
+      </Step>
+      <Step title="Collect session data">
+        Run an [on-demand scan](/collect-data/enterprise-collection/on-demand-scan) that collects sessions, or wait for the next scheduled collection.
+      </Step>
+    </Steps>
+  </Tab>
+    <Tab title="BloodHound Community Edition">
+    BloodHound Community Edition doesn't remove old **HasSession** edges automatically. Delete them when session data is out of date.
+
+    <Steps>
+      <Step title="Delete the session edges">
+        [Delete data](#delete-data) with only **HasSession edges** selected, and wait for the deletion to finish.
+      </Step>
+      <Step title="Collect session data">
+        Run [SharpHound Community Edition](/collect-data/ce-collection/sharphound) with a collection method that includes sessions.
+      </Step>
+      <Step title="Upload the results">
+        Upload the collected files on the **File Ingest** page.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Troubleshoot deletion
+
+| Problem | What to do |
+| --- | --- |
+| **Database Management** isn't in the navigation | Ask an administrator to perform the deletion, or to assign you the `Administrator` role. |
+| The data is still in the graph | Wait for current processing and the deletion to finish. If the data remains, submit the request again. BloodHound doesn't retry a failed graph deletion or report the failure on this page. |
+| A collection or ingest job was canceled | After the deletion finishes, run the collection or upload the files again. |
+
+BloodHound records each deletion request in the audit log with the `DeleteBloodhoundData` action. A successful entry for graph data means that BloodHound accepted the request, not that the deletion finished.
+
+## Delete data with the API
+
+To automate deletion, use the [`/api/v2/clear-database`](/reference/database/delete-your-bloodhound-data) endpoint.
